@@ -20,9 +20,12 @@ package "com.cardchess.model" {
       - players: List<Player>
       - currentPlayer: Player
       - turnNumber: int
+      - result: GameResult
     }
 
     class Player {
+      - boardSide: BoardSide
+      - playerUnit: UnitInstance
       - deckList: DeckList
       - hand: List<CardInstance>
       - drawPile: List<CardInstance>
@@ -30,6 +33,24 @@ package "com.cardchess.model" {
       - units: List<UnitInstance>
       - agent: PlayerAgent
       + drawCards(amount: int): List<CardInstance>
+    }
+
+    enum BoardSide {
+      NORTH
+      EAST
+      SOUTH
+      WEST
+    }
+
+    enum GameOutcome {
+      IN_PROGRESS
+      PLAYER_WON
+      DRAW
+    }
+
+    class GameResult {
+      - outcome: GameOutcome
+      - winner: Player
     }
   }
 
@@ -64,14 +85,19 @@ package "com.cardchess.model" {
 ' Game state ownership
 
 GameState "1" *-- "1" Board : board
-GameState "1" *-- "2..*" Player : players
+GameState "1" *-- "2..4" Player : players
 GameState "1" --> "1" Player : current player
+GameState "1" *-- "1" GameResult : result
+GameResult --> GameOutcome
+GameResult --> "0..1" Player : winner
 
 ' Player ownership
 
 Player "1" *-- "1" DeckList : deck list
 Player "1" *-- "0..*" CardInstance : owns
 Player "1" *-- "0..*" UnitInstance : owns
+Player --> BoardSide : assigned side
+Player --> "1" UnitInstance : Player Unit
 Player --> PlayerAgent : controlled by
 
 ' Card piles
@@ -89,11 +115,20 @@ note right of Player
   - drawCards(amount) moves cards from the
     draw pile into the hand.
   - Returns the cards successfully drawn.
+  - Hand size is capped at 10.
+  - Drawing stops when the hand is full or the
+    draw pile is empty; discard pile is not reshuffled.
   - Does not publish game events.
+
+  Setup:
+  - Has one Player Unit, included in units.
+  - boardSide determines its edge-relative position.
+  - Player Unit is the player's leader.
 end note
 
 note right of Board
   Board responsibilities:
+  - Game board is 9x9.
   - Maintains unit positions.
   - Validates board boundaries.
   - Handles placement, movement, and removal.
@@ -105,7 +140,15 @@ note bottom of GameState
   of a running game.
 
   GameController manages turn transitions
-  and updates the current player.
+  and updates the current player clockwise
+  by board side, skipping eliminated players.
+  GameResult records an ongoing game, a winner,
+  or a draw.
+end note
+
+note right of GameResult
+  winner is present only when outcome is PLAYER_WON.
+  DRAW and IN_PROGRESS have no winner.
 end note
 
 @enduml

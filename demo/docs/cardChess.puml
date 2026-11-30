@@ -31,8 +31,7 @@ package "com.cardchess.view" {
 
   together {
     class GameLayout {
-      - player1Area: PlayerArea
-      - player2Area: PlayerArea
+      - playerAreas: List<PlayerArea>
       - boardView: BoardView
     }
 
@@ -87,9 +86,12 @@ package "com.cardchess.controller" {
     - nextUnitId: int
     - nextCardId: int
     - nextStatusEffectId: int
+    + startGame(): void
     + startTurn(): void
     + submitAction(player: Player, action: GameAction): void
+    + getGameResult(): GameResult
     - executeAction(action: GameAction): void
+    - updateGameResult(): void
     - isGameOver(): boolean
     - generateUnitInstanceId(): int
     - generateCardInstanceId(): int
@@ -97,11 +99,10 @@ package "com.cardchess.controller" {
   }
 
   class GameStartupCoordinator {
-    + initializeGame(): CompletableFuture<GameData>
+    + initializeGame(gameData: GameData, playerAgents: List<PlayerAgent>): GameState
     - checkForDataUpdates(): CompletableFuture<Boolean>
     - handleUpdateDecision(): CompletableFuture<Boolean>
     - updateGameData(): CompletableFuture<Void>
-    - loadGameData(): CompletableFuture<GameData>
   }
 }
 
@@ -119,9 +120,12 @@ package "com.cardchess.model" {
       - players: List<Player>
       - currentPlayer: Player
       - turnNumber: int
+      - result: GameResult
     }
 
     class Player {
+      - boardSide: BoardSide
+      - playerUnit: UnitInstance
       - deckList: DeckList
       - hand: List<CardInstance>
       - drawPile: List<CardInstance>
@@ -129,6 +133,24 @@ package "com.cardchess.model" {
       - units: List<UnitInstance>
       - agent: PlayerAgent
       + drawCards(amount: int): List<CardInstance>
+    }
+
+    enum BoardSide {
+      NORTH
+      EAST
+      SOUTH
+      WEST
+    }
+
+    enum GameOutcome {
+      IN_PROGRESS
+      PLAYER_WON
+      DRAW
+    }
+
+    class GameResult {
+      - outcome: GameOutcome
+      - winner: Player
     }
 
     class Board {
@@ -190,16 +212,6 @@ package "com.cardchess.model" {
     class PlayCardAction {
       - card: CardInstance
       - targetSelection: TargetSelection
-    }
-
-    class DrawCardAction {
-      - amount: int
-      + DrawCardAction(amount: int)
-    }
-
-    class DiscardCardAction {
-      - card: CardInstance
-      + DiscardCardAction(card: CardInstance)
     }
 
     class EndTurnAction {
@@ -266,6 +278,7 @@ package "com.cardchess.model" {
       - identifier: String
       - displayName: String
       - maxHealth: int
+      - isPlayerUnit: boolean
       - attacks: List<AttackDefinition>
       - skills: List<SkillDefinition>
       - ability: AbilityDefinition
@@ -304,8 +317,15 @@ package "com.cardchess.model" {
       + generateDescription(): String
     }
 
-    class AttackDefinition
-    class SkillDefinition
+    class AttackDefinition {
+      - maxRange: int
+      - requiresLineOfSight: boolean
+    }
+
+    class SkillDefinition {
+      - maxRange: int
+      - requiresLineOfSight: boolean
+    }
 
     class AbilityDefinition {
       - activationType: ActivationType
@@ -744,6 +764,16 @@ package "com.cardchess.data" {
     BOOLEAN
     ENUM
   }
+
+  note right of GameDataSchema
+    Required gameplay columns:
+    - UnitDefinitions.isPlayerUnit: BOOLEAN.
+      Exactly one loaded UnitDefinition is true.
+    - Attacks.maxRange: INTEGER.
+    - Attacks.requiresLineOfSight: BOOLEAN.
+    - Skills.maxRange: INTEGER.
+    - Skills.requiresLineOfSight: BOOLEAN.
+  end note
 }
 
 ' ============================================================
@@ -756,10 +786,13 @@ GameDataUpdateChecker --> GameDataVersionInfo : checks stored version
 GameStartupCoordinator ..> GameDataUpdateChecker : checks for updates
 GameStartupCoordinator ..> GameDataValidator : validates data
 GameStartupCoordinator ..> ExcelGameDataConverter : requests conversion
-GameStartupCoordinator ..> GameDataLoader : loads game data
-GameStartupCoordinator ..> GameData : produces
+GameStartupCoordinator ..> GameData : initializes from
+GameStartupCoordinator ..> GameState : creates
+GameStartupCoordinator ..> PlayerAgent : initializes players
 ExcelGameDataConverter ..> GameDataConversionResult : returns
 GameDataLoader ..> GameData : creates
+Main ..> GameDataLoader : loads game data
+Main ..> GameStartupCoordinator : starts game
 
 ' Game data management tool
 
@@ -832,27 +865,30 @@ GameAction <|.. UseAttackAction
 GameAction <|.. UseSkillAction
 GameAction <|.. UseAbilityAction
 GameAction <|.. PlayCardAction
-GameAction <|.. DrawCardAction
-GameAction <|.. DiscardCardAction
 GameAction <|.. EndTurnAction
 
 ' Game state and board
 
 GameState "1" *-- "1" Board : board
-GameState "1" *-- "2..*" Player : players
+GameState "1" *-- "2..4" Player : players
 GameState "1" --> "1" Player : current player
+GameState "1" *-- "1" GameResult : result
 Board "1" -- "0..*" UnitInstance : contains
+GameResult --> GameOutcome
+GameResult --> "0..1" Player : winner
 
 ' Player ownership
 
 Player "1" *-- "1" DeckList : deck list
 Player "1" *-- "0..*" CardInstance : owns
 Player "1" *-- "0..*" UnitInstance : owns
+Player --> BoardSide : assigned side
+Player --> "1" UnitInstance : Player Unit
 Player --> PlayerAgent : controlled by
 
 ' Cards and decks
 
-DeckList --> "0..30" CardDefinition : definitions
+DeckList --> "30" CardDefinition : definitions
 CardInstance "0..*" --> "1" CardDefinition : instance of
 AttackCardDefinition --> "1" AttackDefinition : attack
 SkillCardDefinition --> "1" SkillDefinition : skill
@@ -895,7 +931,6 @@ UseAbilityAction --> "0..1" TargetSelection : targets
 TargetSelection --> "0..*" Targetable : selected targets
 MoveUnitAction --> UnitInstance : unit
 MoveUnitAction --> Position : destination
-DiscardCardAction --> CardInstance : card
 UseAttackAction --> AttackDefinition
 UseSkillAction --> SkillDefinition
 UseAbilityAction --> AbilityDefinition
@@ -1032,6 +1067,8 @@ MovementCalculator ..> MovementRules : calculates
 MovementRules --> MovementPattern
 MovementCalculator ..> UnitInstance : reads
 MovementCalculator ..> Board : checks
+ActionValidator ..> MovementCalculator : validates destinations
+ActionValidator ..> TargetSelectionRule : validates targets
 
 ' ============================================================
 ' Relationships: View
@@ -1048,7 +1085,7 @@ GameStartupCoordinator ..> StartupView : communicates with
 
 ' View composition
 
-GameLayout "1" *-- "2" PlayerArea
+GameLayout "1" *-- "2..4" PlayerArea
 GameLayout "1" *-- "1" BoardView
 PlayerArea "1" *-- "1" HandView
 PlayerArea "1" *-- "1" DrawPileView
@@ -1069,6 +1106,7 @@ BoardView ..> Board : displays
 ' ============================================================
 
 GameController --> GameState : manages
+GameController --> GameResult : reports
 GameController ..> Player : uses
 GameController ..> GameAction : executes
 GameController --> ActionValidator : validates actions
@@ -1091,14 +1129,25 @@ end note
 
 note right of GameController
   Action execution:
+  - Only the current, non-eliminated player may act.
+  - Validate ownership, hand membership, targets,
+    ranges, line of sight, and active action restrictions.
+  - Allow any number of valid actions before EndTurnAction.
   - MoveUnitAction: updates board position.
   - UseAttackAction: executes attack effects.
   - UseSkillAction: executes skill effects.
   - UseAbilityAction: executes manual ability effects.
-  - PlayCardAction: executes card effects
-    and moves the card to the discard pile.
-  - DrawCardAction: draws cards.
-  - DiscardCardAction: discards a card.
+  - UseAttackAction and UseSkillAction require
+    definitions listed on their source unit.
+  - UseAbilityAction requires a manual ability
+    listed on its source unit.
+  - PlayCardAction emits CardPlayedEvent before
+    resolving effects, then moves the card to discard.
+  - Attack/skill cards use the owner's Player Unit as source.
+  - UnitCards deploy units in the owner's exclusive
+    three-rank deployment area.
+  - Draws and discards occur only automatically
+    or through card/effect resolution.
   - EndTurnAction: transitions to the next turn.
 
   Event processing:
@@ -1107,6 +1156,73 @@ note right of GameController
   - Events generated by triggered abilities
     are appended to the queue.
   - Continue processing until the queue is empty.
+  - Update the game result after the queue is drained.
+  - If a Player Unit is destroyed, eliminate its owner
+    and remove their other units without UnitDiedEvents.
+  - If the game continues, advance clockwise,
+    skipping eliminated players.
+end note
+
+note right of GameStartupCoordinator
+  Game setup:
+  - Accept 2-4 PlayerAgents and loaded GameData.
+  - Require exactly one UnitDefinition marked isPlayerUnit.
+  - Create a 9x9 board and one Player Unit per player.
+  - Two players use opposite sides; three use three
+    distinct sides; four use all four sides.
+  - Randomize side assignment and starting player.
+  - Deal five opening cards to each player.
+  - Generate each 30-card deck with replacement,
+    ensuring at least one UnitCard.
+  - Reserve three-rank bands at all four board edges.
+  - Player Unit position is the middle square of the
+    second rank inward from its assigned edge.
+end note
+
+note right of ActionValidator
+  Validation:
+  - Require the submitting player to be current and active.
+  - Require actors and sources to belong to that player.
+  - Require played cards to be in that player's hand.
+  - Apply restrictions on the player, source unit,
+    and played card.
+  - Reject invalid player-selected targets.
+  - An automatic selection with no matches is a no-op.
+end note
+
+note right of GameResult
+  winner is present only when outcome is PLAYER_WON.
+  DRAW and IN_PROGRESS have no winner.
+end note
+
+note right of UnitDefinition
+  Exactly one definition in GameData has isPlayerUnit=true.
+  Every player starts with an instance of that definition.
+end note
+
+note right of DeckList
+  Each player receives exactly 30 card instances,
+  sampled independently with replacement from available
+  definitions. At least one card must be a UnitCard;
+  select the remaining cards uniformly from definitions.
+end note
+
+note right of TargetSelectionRule
+  Range and line of sight:
+  - Attack/skill maxRange uses inclusive Euclidean distance.
+  - requiresLineOfSight is configured per definition.
+  - A Player target uses that player's Player Unit square.
+  - CardInstance targets are non-spatial.
+end note
+
+note right of MovementCalculator
+  Movement validation:
+  - BASIC follows any of eight straight directions.
+  - DIAGONAL, HORIZONTAL, and VERTICAL restrict direction.
+  - RADIUS uses Euclidean distance and does not trace a path.
+  - Destinations must be unoccupied.
+  - Occupied intermediate squares block straight movement
+    unless canJumpOverOccupiedSpaces is true.
 end note
 
 note right of GameEventDispatcher

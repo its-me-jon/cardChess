@@ -16,8 +16,7 @@ package "com.cardchess.view" {
 
   together {
     class GameLayout {
-      - player1Area: PlayerArea
-      - player2Area: PlayerArea
+      - playerAreas: List<PlayerArea>
       - boardView: BoardView
     }
 
@@ -68,11 +67,10 @@ package "com.cardchess.view" {
 package "com.cardchess.controller" {
 
   class GameStartupCoordinator {
-    + initializeGame(): CompletableFuture<GameData>
+    + initializeGame(gameData: GameData, playerAgents: List<PlayerAgent>): GameState
     - checkForDataUpdates(): CompletableFuture<Boolean>
     - handleUpdateDecision(): CompletableFuture<Boolean>
     - updateGameData(): CompletableFuture<Void>
-    - loadGameData(): CompletableFuture<GameData>
   }
 }
 
@@ -87,7 +85,7 @@ DiscardPileView --|> PileView
 ' Game Layout Composition
 ' ============================================================
 
-GameLayout "1" *-- "2" PlayerArea : player areas
+GameLayout "1" *-- "2..4" PlayerArea : player areas
 GameLayout "1" *-- "1" BoardView : board
 
 PlayerArea "1" *-- "1" HandView : hand
@@ -113,12 +111,14 @@ BoardView ..> Board : displays
 ' ============================================================
 
 GameStartupCoordinator ..> StartupView : communicates with
-GameStartupCoordinator ..> GameData : produces
+GameStartupCoordinator ..> GameData : initializes from
+GameStartupCoordinator ..> GameState : creates
+GameStartupCoordinator ..> PlayerAgent : initializes players
 
 note right of GameLayout
   Main game interface:
 
-  - Displays both player areas.
+  - Displays one area for each of the 2-4 players.
   - Displays the game board.
   - Coordinates the main visual layout.
 end note

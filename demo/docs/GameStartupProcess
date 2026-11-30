@@ -62,8 +62,26 @@ endif
 
 if (Game data loaded successfully?) then (Yes)
 
-  :Initialize game;
-  :Notify startup complete;
+  :Collect 2-4 PlayerAgents;
+  :Require exactly one UnitDefinition marked isPlayerUnit;
+  :Create a 9x9 board and one Player per PlayerAgent;
+  :Randomly assign board sides and starting player;
+  :Place each Player Unit in the middle of its second rank;
+  :Generate each 30-card deck with replacement, ensuring at least one UnitCard and uniformly selecting the remaining cards;
+  :Deal five opening cards to each player;
+  :Assemble GameState from GameData and initialized players;
+
+  if (Game initialized successfully?) then (Yes)
+
+    :Create GameController with GameState;
+    :Call GameController.startGame() to publish and process one CardDrawnEvent per opening card before the first TurnStartedEvent, then start the first turn and process its automatic draw;
+    :Notify startup complete;
+
+  else (No)
+
+    :Report game initialization error;
+
+  endif
 
 else (No)
 

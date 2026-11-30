@@ -19,9 +19,12 @@ package "com.cardchess.controller" {
     - nextUnitId: int
     - nextCardId: int
     - nextStatusEffectId: int
+    + startGame(): void
     + startTurn(): void
     + submitAction(player: Player, action: GameAction): void
+    + getGameResult(): GameResult
     - executeAction(action: GameAction): void
+    - updateGameResult(): void
     - isGameOver(): boolean
     - generateUnitInstanceId(): int
     - generateCardInstanceId(): int
@@ -64,16 +67,6 @@ package "com.cardchess.model" {
     class PlayCardAction {
       - card: CardInstance
       - targetSelection: TargetSelection
-    }
-
-    class DrawCardAction {
-      - amount: int
-      + DrawCardAction(amount: int)
-    }
-
-    class DiscardCardAction {
-      - card: CardInstance
-      + DiscardCardAction(card: CardInstance)
     }
 
     class EndTurnAction {
@@ -215,8 +208,6 @@ GameAction <|.. UseAttackAction
 GameAction <|.. UseSkillAction
 GameAction <|.. UseAbilityAction
 GameAction <|.. PlayCardAction
-GameAction <|.. DrawCardAction
-GameAction <|.. DiscardCardAction
 GameAction <|.. EndTurnAction
 
 MoveUnitAction --> UnitInstance : unit
@@ -237,8 +228,6 @@ UseAbilityAction --> TargetSelection : targets
 PlayCardAction --> CardInstance : card
 PlayCardAction --> TargetSelection : targets
 
-DiscardCardAction --> CardInstance : card
-
 ' ============================================================
 ' Player Agent Relationships
 ' ============================================================
@@ -258,6 +247,8 @@ ActionValidator ..> GameState : checks
 ActionValidator ..> ActionValidationResult : returns
 ActionValidator ..> StatusEffectHolder : checks restrictions
 ActionValidator ..> ActionRestrictionDefinition : enforces
+ActionValidator ..> MovementCalculator : checks valid destinations
+ActionValidator ..> TargetSelectionRule : validates target selections
 
 ' ============================================================
 ' Event Relationships
@@ -298,6 +289,7 @@ StatusEffectManager ..> StatusEffectHolder : manages effects
 ' ============================================================
 
 GameController --> GameState : manages
+GameController --> GameResult : reports
 GameController --> ActionValidator : validates actions
 GameController --> EffectExecutor : executes effects
 GameController --> GameEventDispatcher : processes events
@@ -308,12 +300,27 @@ GameController ..> EffectContext : creates
 
 note right of GameController
   Action execution:
+  - Only the current, non-eliminated player may act.
   - Validate the submitted action.
   - Reject invalid actions.
+  - Validate actor/source ownership, card hand membership,
+    target rules, range, line of sight, and action restrictions.
+  - Allow any number of valid actions before EndTurnAction.
   - Execute valid actions.
+  - Queue CardPlayedEvent before events from card effects.
+  - UseAttackAction and UseSkillAction require definitions
+    listed on the source unit.
+  - UseAbilityAction requires a manual ability on the source.
+  - UnitCards deploy within the owner's exclusive
+    three-rank deployment area.
   - Complete all effects before
     processing the event queue.
   - Process queued events until empty.
+  - Update the game result after the queue is drained.
+  - Destroying a Player Unit eliminates its owner and
+    removes their other units without UnitDiedEvents.
+  - If play continues, advance clockwise and skip eliminated
+    players.
 
   Turn transition:
   - Complete end-of-turn processing.
@@ -336,18 +343,38 @@ note right of GameEventDispatcher
 end note
 
 note bottom of GameController
+  Game start:
+  - Publish one CardDrawnEvent for each opening-hand card.
+  - Process those events before the first TurnStartedEvent.
+  - Then begin the first turn.
+
   Start-of-turn ordering:
 
   1. Publish TurnStartedEvent.
   2. Process turn-start triggers and
      all resulting events.
-  3. Automatically draw configured cards.
+  3. Automatically draw one card if the hand has space
+     and the draw pile is not empty.
   4. Publish one CardDrawnEvent per card.
   5. Process card-drawn triggers and
      all resulting events.
   6. Allow the player to take actions.
 
-  Automatic draws are not DrawCardActions.
+  DrawCardAction and DiscardCardAction are not supported
+  player-submitted actions. Additional draws and discards
+  occur only through card/effect resolution.
+end note
+
+note right of ActionValidator
+  Validate only actions from the current, active player.
+  Apply restrictions on the player, acting unit, and played
+  card. Require units and cards to belong to the player;
+  played cards must be in hand.
+
+  Invalid player-selected targets reject the action.
+  An automatic selection with no matches is a no-op.
+  Action restrictions do not block EndTurnAction or
+  automatic/effect-driven draws.
 end note
 
 note bottom of AbilityTriggerResolver

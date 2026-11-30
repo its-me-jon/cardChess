@@ -66,6 +66,7 @@ package "com.cardchess.model" {
       - identifier: String
       - displayName: String
       - maxHealth: int
+      - isPlayerUnit: boolean
       - attacks: List<AttackDefinition>
       - skills: List<SkillDefinition>
       - ability: AbilityDefinition
@@ -106,8 +107,15 @@ package "com.cardchess.model" {
       + generateDescription(): String
     }
 
-    class AttackDefinition
-    class SkillDefinition
+    class AttackDefinition {
+      - maxRange: int
+      - requiresLineOfSight: boolean
+    }
+
+    class SkillDefinition {
+      - maxRange: int
+      - requiresLineOfSight: boolean
+    }
 
     class AbilityDefinition {
       - activationType: ActivationType
@@ -381,7 +389,7 @@ EffectSourceDefinition "1" *-- "0..*" EffectDefinition : effects (ordered)
 ' Cards and Units
 ' ============================================================
 
-DeckList --> "0..30" CardDefinition : definitions
+DeckList --> "30" CardDefinition : definitions
 
 CardInstance "0..*" --> "1" CardDefinition : instance of
 
@@ -535,6 +543,26 @@ note right of MovementRuleModifierDefinition
 
   Multiple reductions are additive.
   Effective distance cannot be below 0.
+end note
+
+note right of UnitDefinition
+  Exactly one definition in GameData has isPlayerUnit=true.
+  Every player starts with an instance of that definition.
+end note
+
+note right of TargetSelectionRule
+  For range checks, a Player target uses that player's
+  Player Unit square. CardInstance targets are non-spatial.
+end note
+
+note right of MovementCalculator
+  Movement patterns:
+  - BASIC follows any of eight straight directions.
+  - DIAGONAL, HORIZONTAL, and VERTICAL restrict direction.
+  - RADIUS uses Euclidean distance and does not trace a path.
+  - Destinations must be unoccupied.
+  - Occupied intermediate squares block straight movement
+    unless canJumpOverOccupiedSpaces is true.
 end note
 
 note bottom of EffectExecutor
