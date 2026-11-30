@@ -1,0 +1,342 @@
+
+' ============================================================
+' Status Effect Lifecycle
+' ============================================================
+'
+' Diagrams:
+' 1. Status Effect Application
+' 2. Status Effect Modifier Application
+' 3. Status Effect Duration and Expiration
+'
+' ============================================================
+
+
+' ============================================================
+' 1. Status Effect Application
+' ============================================================
+
+@startuml StatusEffectApplication
+title Status Effect Application
+
+autonumber
+
+participant EffectExecutor
+participant ApplyStatusEffectBehavior
+participant StatusEffectManager
+participant StatusEffectHolder
+participant StatusEffectDefinition
+participant StatusEffectInstance
+participant GameEventDispatcher
+
+EffectExecutor -> ApplyStatusEffectBehavior : execute(effect, context)
+
+ApplyStatusEffectBehavior -> StatusEffectManager : applyStatusEffect(holder, definition, id)
+
+StatusEffectManager -> StatusEffectDefinition : read stacking policy and duration rules
+StatusEffectDefinition --> StatusEffectManager : configuration
+
+StatusEffectManager -> StatusEffectHolder : getStatusEffects()
+StatusEffectHolder --> StatusEffectManager : active status effects
+
+alt Stacking policy is STACK_COUNT
+    StatusEffectManager -> StatusEffectManager : find existing matching instance
+
+    alt Matching instance exists
+        StatusEffectManager -> StatusEffectInstance : increment stackCount
+
+        alt Duration type is TURN_COUNT
+            StatusEffectManager -> StatusEffectManager : apply duration refresh rule
+
+            alt Refresh rule is RESET
+                StatusEffectManager -> StatusEffectInstance : reset remainingTurns
+            else Refresh rule is EXTEND
+                StatusEffectManager -> StatusEffectInstance : extend remainingTurns
+            else Refresh rule is KEEP_LONGER
+                StatusEffectManager -> StatusEffectInstance : keep longer duration
+            else Refresh rule is NO_CHANGE
+                note right
+                    Keep existing remainingTurns.
+                end note
+            end
+        end
+
+    else No matching instance exists
+        StatusEffectManager -> StatusEffectInstance : create instance
+        StatusEffectManager -> StatusEffectHolder : addStatusEffect(instance)
+    end
+
+else Stacking policy is INDEPENDENT
+    StatusEffectManager -> StatusEffectInstance : create new instance
+    StatusEffectManager -> StatusEffectHolder : addStatusEffect(instance)
+end
+
+StatusEffectManager -> StatusEffectManager : initialize or update runtime behaviors
+
+note over StatusEffectManager
+    Runtime behavior examples:
+    - Create StatModifierInstance objects.
+    - Make action restrictions available to ActionValidator.
+    - Make movement modifications available to MovementCalculator.
+
+    Stack count scales numerical modifiers.
+    Action restrictions remain active regardless of stack count.
+end note
+
+StatusEffectManager --> ApplyStatusEffectBehavior : application complete
+ApplyStatusEffectBehavior --> EffectExecutor : execution complete
+
+@enduml
+
+
+' ============================================================
+' 2. Status Effect Modifier Application
+' ============================================================
+
+@startuml StatusEffectModifierApplication
+title Status Effect Modifier Application
+
+autonumber
+
+participant GameController
+participant StatCalculator
+participant MovementCalculator
+participant ActionValidator
+participant Modifiable
+participant StatusEffectHolder
+participant StatusEffectInstance
+participant StatModifierInstance
+participant StatModifierDefinition
+participant ActionRestrictionDefinition
+participant MovementRuleModifierDefinition
+
+' ============================================================
+' Numerical Stat Calculation
+' ============================================================
+
+group Calculate effective numerical stat
+
+    GameController -> StatCalculator : calculateEffectiveValue(baseValue, stat, target)
+
+    StatCalculator -> Modifiable : getActiveModifiers()
+    Modifiable --> StatCalculator : active stat modifiers
+
+    loop For each applicable modifier
+        StatCalculator -> StatModifierInstance : get definition and source
+        StatModifierInstance --> StatCalculator : modifier data
+        StatCalculator -> StatModifierDefinition : read flat amount and multiplier
+        StatModifierDefinition --> StatCalculator : modifier values
+        StatCalculator -> StatusEffectInstance : get stackCount
+        StatusEffectInstance --> StatCalculator : stack count
+    end
+
+    StatCalculator -> StatCalculator : calculate effective value
+
+    note right
+        Effective value:
+
+        (Base + sum of flat modifiers)
+        * (1 + sum of multipliers)
+
+        Numerical modifiers scale with stackCount.
+    end note
+
+    StatCalculator --> GameController : effective value
+
+end
+
+' ============================================================
+' Action Restrictions
+' ============================================================
+
+group Validate action restrictions
+
+    GameController -> ActionValidator : validate(action, player, gameState)
+
+    ActionValidator -> StatusEffectHolder : getStatusEffects()
+    StatusEffectHolder --> ActionValidator : active status effects
+
+    loop For each active status effect
+        ActionValidator -> StatusEffectInstance : get definition
+        StatusEffectInstance --> ActionValidator : status effect definition
+
+        loop For each behavior
+            ActionValidator -> ActionRestrictionDefinition : check restricted action type
+            ActionRestrictionDefinition --> ActionValidator : restriction data
+        end
+    end
+
+    ActionValidator -> ActionValidator : check whether action is restricted
+    ActionValidator --> GameController : validation result
+
+    note right
+        Action restrictions remain active
+        regardless of stackCount.
+
+        An action is prohibited if an active
+        restriction matches its ActionType.
+    end note
+
+end
+
+' ============================================================
+' Movement Rule Modifications
+' ============================================================
+
+group Calculate effective movement rules
+
+    GameController -> MovementCalculator : calculateEffectiveMovement(unit)
+
+    MovementCalculator -> StatusEffectHolder : getStatusEffects()
+    StatusEffectHolder --> MovementCalculator : active status effects
+
+    loop For each active status effect
+        MovementCalculator -> StatusEffectInstance : get definition
+        StatusEffectInstance --> MovementCalculator : status effect definition
+
+        loop For each behavior
+            MovementCalculator -> MovementRuleModifierDefinition : read movement modifications
+            MovementRuleModifierDefinition --> MovementCalculator : movement modifier data
+        end
+    end
+
+    MovementCalculator -> MovementCalculator : combine movement modifications
+
+    note right
+        Movement modifications:
+        - Apply movement pattern changes.
+        - Add movement distance reductions.
+        - Apply occupied-space jumping rules.
+
+        Multiple distance reductions are additive.
+        Effective distance cannot be below 0.
+    end note
+
+    MovementCalculator --> GameController : effective movement rules
+
+end
+
+@enduml
+
+
+' ============================================================
+' 3. Status Effect Duration and Expiration
+' ============================================================
+
+@startuml StatusEffectDurationAndExpiration
+title Status Effect Duration and Expiration
+
+autonumber
+
+participant GameController
+participant StatusEffectManager
+participant GameState
+participant StatusEffectHolder
+participant StatusEffectInstance
+participant StatusEffectDefinition
+participant GameEventDispatcher
+participant AbilityTriggerResolver
+participant EffectExecutor
+
+' ============================================================
+' Update Durations
+' ============================================================
+
+GameController -> StatusEffectManager : updateDurations(gameState)
+
+StatusEffectManager -> GameState : retrieve active players and units
+GameState --> StatusEffectManager : active status effect holders
+
+loop For each status effect holder
+
+    StatusEffectManager -> StatusEffectHolder : getStatusEffects()
+    StatusEffectHolder --> StatusEffectManager : active status effects
+
+    loop For each active status effect
+
+        StatusEffectManager -> StatusEffectInstance : get definition
+        StatusEffectInstance --> StatusEffectManager : definition
+
+        StatusEffectManager -> StatusEffectDefinition : read duration type
+        StatusEffectDefinition --> StatusEffectManager : duration type
+
+        alt Duration type is TURN_COUNT
+
+            note right of StatusEffectManager
+                Only decrement effects eligible
+                for this end-of-turn update.
+
+                An effect applied during the current
+                end-of-turn processing must not
+                immediately lose a turn of duration.
+            end note
+
+            StatusEffectManager -> StatusEffectInstance : decrement remainingTurns
+
+            alt remainingTurns <= 0
+
+                ' Remove the effect before publishing expiration.
+
+                StatusEffectManager -> StatusEffectHolder : removeStatusEffect(instance)
+                StatusEffectHolder --> StatusEffectManager : removal complete
+
+                StatusEffectManager -> GameEventDispatcher : publish(StatusEffectExpiredEvent)
+
+            else Effect remains active
+
+                StatusEffectManager -> StatusEffectManager : retain effect
+
+            end
+
+        else Duration type is PERMANENT
+
+            StatusEffectManager -> StatusEffectManager : retain effect
+
+        end
+    end
+end
+
+StatusEffectManager --> GameController : duration update complete
+
+' ============================================================
+' Process Expiration Events
+' ============================================================
+
+GameController -> GameEventDispatcher : processQueue()
+
+loop While event queue is not empty
+
+    GameEventDispatcher -> GameEventDispatcher : dequeue next event
+
+    GameEventDispatcher -> AbilityTriggerResolver : onEvent(event)
+
+    opt Matching triggered ability found
+
+        AbilityTriggerResolver -> AbilityTriggerResolver : find matching triggers
+        AbilityTriggerResolver -> AbilityTriggerResolver : evaluate conditions
+
+        AbilityTriggerResolver -> EffectExecutor : executeEffects(effects, context)
+        EffectExecutor --> AbilityTriggerResolver : effects complete
+
+        note right of AbilityTriggerResolver
+            The expired status effect has
+            already been removed.
+
+            Trigger conditions therefore evaluate
+            against the updated game state.
+        end note
+
+    end
+
+    AbilityTriggerResolver --> GameEventDispatcher : event handling complete
+
+    note over GameEventDispatcher
+        Events generated by triggered abilities
+        are appended to the queue and processed
+        in FIFO order.
+    end note
+
+end
+
+GameEventDispatcher --> GameController : queue empty
+
+@enduml

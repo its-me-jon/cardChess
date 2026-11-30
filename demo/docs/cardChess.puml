@@ -7,6 +7,24 @@ skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
 hide empty members
 
+' ============================================================
+' Application Entry Points
+' ============================================================
+
+class Main {
+  + main(args: String[]): void
+}
+
+class GameDataManagementTool {
+  + main(args: String[]): void
+  - displayMenu(): void
+  - handleSelection(selection: int): void
+}
+
+' ============================================================
+' View
+' ============================================================
+
 package "com.cardchess.view" {
 
   ' Main Game Layout
@@ -19,6 +37,7 @@ package "com.cardchess.view" {
     }
 
     class PlayerArea {
+      - player: Player
       - drawPile: DrawPileView
       - hand: HandView
       - discardPile: DiscardPileView
@@ -27,14 +46,12 @@ package "com.cardchess.view" {
     class BoardView
   }
 
-  ' Card and Pile Views
+  ' Cards and Piles
 
   together {
-    class HandView {
-    }
+    class HandView
 
-    abstract class PileView {
-    }
+    abstract class PileView
 
     class DrawPileView {
       - cardCount: int
@@ -47,10 +64,9 @@ package "com.cardchess.view" {
     class CardView {
       - card: CardInstance
     }
-
   }
 
-  ' Startup View
+  ' Startup
 
   interface StartupView {
     + requestDataUpdate(): CompletableFuture<Boolean>
@@ -58,24 +74,27 @@ package "com.cardchess.view" {
     + showStartupError(error: String): void
     + showStartupComplete(): void
   }
-
 }
 
-package "com.cardchess.controller" {
+' ============================================================
+' Controller
+' ============================================================
 
-' Game Controller
+package "com.cardchess.controller" {
 
   class GameController {
     - gameState: GameState
     - nextUnitId: int
     - nextCardId: int
+    - nextStatusEffectId: int
     + startTurn(): void
     + submitAction(player: Player, action: GameAction): void
     - executeAction(action: GameAction): void
-    - checkGameOver(): boolean
+    - isGameOver(): boolean
+    - generateUnitInstanceId(): int
+    - generateCardInstanceId(): int
+    - generateStatusEffectInstanceId(): int
   }
-
-' Game Startup
 
   class GameStartupCoordinator {
     + initializeGame(): CompletableFuture<GameData>
@@ -84,8 +103,11 @@ package "com.cardchess.controller" {
     - updateGameData(): CompletableFuture<Void>
     - loadGameData(): CompletableFuture<GameData>
   }
-
 }
+
+' ============================================================
+' Model
+' ============================================================
 
 package "com.cardchess.model" {
 
@@ -106,6 +128,7 @@ package "com.cardchess.model" {
       - discardPile: List<CardInstance>
       - units: List<UnitInstance>
       - agent: PlayerAgent
+      + drawCards(amount: int): List<CardInstance>
     }
 
     class Board {
@@ -117,7 +140,7 @@ package "com.cardchess.model" {
       + removeUnit(position: Position): UnitInstance
       + getUnitAt(position: Position): UnitInstance
       + containsUnit(unit: UnitInstance): boolean
-      + isValidPosition(position: Position): boolean
+      + isWithinBounds(position: Position): boolean
     }
 
     class Position <<record>> {
@@ -126,7 +149,16 @@ package "com.cardchess.model" {
     }
   }
 
-  ' Actions
+  ' Actions and Validation
+
+  class ActionValidator {
+    + validate(action: GameAction, player: Player, gameState: GameState): ActionValidationResult
+  }
+
+  class ActionValidationResult {
+    - valid: boolean
+    - errors: List<String>
+  }
 
   together {
     interface GameAction
@@ -137,21 +169,37 @@ package "com.cardchess.model" {
       + MoveUnitAction(unit: UnitInstance, destination: Position)
     }
 
-    class AttackUnitAction {
-      - attacker: UnitInstance
-      - target: UnitInstance
-      - attack: Attack
-      + AttackUnitAction(attacker: UnitInstance, target: UnitInstance, attack: Attack)
+    class UseAttackAction {
+      - source: UnitInstance
+      - attack: AttackDefinition
+      - targetSelection: TargetSelection
+    }
+
+    class UseSkillAction {
+      - source: UnitInstance
+      - skill: SkillDefinition
+      - targetSelection: TargetSelection
+    }
+
+    class UseAbilityAction {
+      - source: UnitInstance
+      - ability: AbilityDefinition
+      - targetSelection: TargetSelection
     }
 
     class PlayCardAction {
       - card: CardInstance
-      + PlayCardAction(card: CardInstance)
+      - targetSelection: TargetSelection
     }
 
     class DrawCardAction {
       - amount: int
       + DrawCardAction(amount: int)
+    }
+
+    class DiscardCardAction {
+      - card: CardInstance
+      + DiscardCardAction(card: CardInstance)
     }
 
     class EndTurnAction {
@@ -180,44 +228,48 @@ package "com.cardchess.model" {
 
   together {
     class DeckList {
-      - cards: List<Card>
+      - cards: List<CardDefinition>
       {static} - MAX_SIZE: int = 30
     }
 
-    abstract class Card {
+    abstract class CardDefinition {
+      - id: String
+      - identifier: String
       - displayName: String
       + createInstance(id: int): CardInstance
     }
 
     class CardInstance {
       - id: int
-      - card: Card
+      - definition: CardDefinition
       - owner: Player
     }
 
-    class UnitCard {
-      - unit: Unit
+    class UnitCardDefinition {
+      - unit: UnitDefinition
     }
 
-    class AttackCard {
-      - attack: Attack
+    class AttackCardDefinition {
+      - attack: AttackDefinition
     }
 
-    class SkillCard {
-      - skill: Skill
+    class SkillCardDefinition {
+      - skill: SkillDefinition
     }
   }
 
-  ' Units and Effects
+  ' Units
 
   together {
-    class Unit {
+    class UnitDefinition {
+      - id: String
+      - identifier: String
       - displayName: String
       - maxHealth: int
-      - attacks: List<Attack>
-      - skills: List<Skill>
-      - ability: Ability
-      + createInstance(id: int): UnitInstance
+      - attacks: List<AttackDefinition>
+      - skills: List<SkillDefinition>
+      - ability: AbilityDefinition
+      - movementRules: MovementRules
     }
 
     class UnitInstance {
@@ -225,282 +277,786 @@ package "com.cardchess.model" {
       - health: int
       - position: Position
       - owner: Player
-      - unit: Unit
+      - definition: UnitDefinition
       + getPosition(): Position
       + getHealth(): int
       + getOwner(): Player
-      + getUnit(): Unit
+      + getDefinition(): UnitDefinition
       + getId(): int
       + isAlive(): boolean
       + takeDamage(damage: int): void
       + heal(health: int): void
     }
+  }
 
-    class Attack {
-      - displayName: String
-      - description: String
-      - targetType: TargetType
-      - effects: List<Effect>
+  ' Effect Sources and Definitions
+
+  together {
+    interface EffectSource {
+      + getSourcePlayer(): Player
     }
 
-    class Skill {
+    abstract class EffectSourceDefinition {
+      - id: String
+      - identifier: String
       - displayName: String
-      - description: String
-      - targetType: TargetType
-      - effects: List<Effect>
+      - effects: List<EffectDefinition>
+      + generateDescription(): String
     }
 
-    class Ability {
-      - displayName: String
-      - description: String
-      - targetType: TargetType
-      - effects: List<Effect>
+    class AttackDefinition
+    class SkillDefinition
+
+    class AbilityDefinition {
+      - activationType: ActivationType
+      - triggers: List<AbilityTriggerDefinition>
     }
 
-    class Effect {
-      - type: EffectBehavior
-      - target: EffectTarget
-      - value: int
-      - unitTypeIds: List<String>
+    class EffectDefinition {
+      - type: EffectType
+      - statusEffect: StatusEffectDefinition
+      - targetSelectionRule: TargetSelectionRule
+      - amount: int
     }
 
     class EffectContext {
       - gameState: GameState
-      - source: UnitInstance
-      - selectedTargets: List<UnitInstance>
-      - sourcePlayer: Player
+      - source: EffectSource
+      - sourceDefinition: EffectSourceDefinition
+      - targetSelection: TargetSelection
     }
 
-    enum TargetType {
-      SELECTED_TARGET
-      NO_TARGET
+    enum ActivationType {
+      PASSIVE
+      MANUAL
+      TRIGGERED
+    }
+  }
+
+  ' Game Events and Ability Triggers
+
+  together {
+    interface GameEvent {
+      + getType(): GameEventType
     }
 
-    enum EffectTarget {
-      SELF
+    class UnitDamagedEvent {
+      - damagedUnit: UnitInstance
+      - source: EffectSource
+      - damageAmount: int
+    }
+
+    class UnitDiedEvent {
+      - deadUnit: UnitInstance
+      - killer: EffectSource
+    }
+
+    class CardPlayedEvent {
+      - player: Player
+      - card: CardInstance
+    }
+
+    class CardDrawnEvent {
+      - player: Player
+      - card: CardInstance
+    }
+
+    class TurnStartedEvent {
+      - player: Player
+      - turnNumber: int
+    }
+
+    class StatusEffectExpiredEvent {
+      - holder: StatusEffectHolder
+      - statusEffect: StatusEffectInstance
+    }
+
+    enum GameEventType {
+      UNIT_DAMAGED
+      UNIT_DIED
+      CARD_PLAYED
+      CARD_DRAWN
+      TURN_STARTED
+      STATUS_EFFECT_EXPIRED
+    }
+
+    class AbilityTriggerDefinition {
+      - eventType: GameEventType
+      - conditions: List<TriggerConditionDefinition>
+    }
+
+    interface TriggerConditionDefinition
+
+    class DamagedUnitIsAbilityOwnerCondition
+    class DeadUnitIsAbilityOwnerCondition
+    class DeadUnitIsEnemyCondition
+    class EventSourceIsEnemyCondition
+    class DamageAmountCondition
+
+    class AbilityTriggerResolver {
+      + onEvent(event: GameEvent): void
+      - findMatchingTriggers(event: GameEvent): List<AbilityTriggerDefinition>
+      - evaluateConditions(trigger: AbilityTriggerDefinition, event: GameEvent): boolean
+      - activateAbility(owner: EffectSource, ability: AbilityDefinition, event: GameEvent): void
+    }
+
+    class GameEventDispatcher {
+      - listeners: List<GameEventListener>
+      - eventQueue: Queue<GameEvent>
+      - processing: boolean
+      + publish(event: GameEvent): void
+      + subscribe(listener: GameEventListener): void
+      + processQueue(): void
+    }
+
+    interface GameEventListener {
+      + onEvent(event: GameEvent): void
+    }
+  }
+
+  ' Targeting
+
+  together {
+    interface Targetable
+
+    class TargetSelection {
+      - targets: List<Targetable>
+    }
+
+    class TargetSelectionRule {
+      - targetSpecification: TargetSpecification
+      - selectionMethod: TargetSelectionMethod
+      - selectionPattern: TargetSelectionPattern
+      - unitTypeIdentifiers: List<String>
+    }
+
+    enum TargetSpecification {
+      SOURCE_PLAYER
+      ENEMY_PLAYER
+      SOURCE_UNIT
       UNIT
-      ALL_UNITS
       UNIT_OF_TYPE
-      ALL_UNITS_OF_TYPE
       ALLY_UNIT
-      ALL_OTHER_ALLY_UNITS
-      ALL_ALLY_UNITS
       ENEMY_UNIT
-      ALL_ENEMIES
+    }
+
+    enum TargetSelectionMethod {
+      PLAYER_SELECTED
+      AUTOMATIC
+    }
+
+    enum TargetSelectionPattern {
+      NONE
+      SINGLE_TARGET
+      ALL_MATCHING_TARGETS
+      ALL_OTHER_MATCHING_TARGETS
+    }
+  }
+
+  ' Effect Execution
+
+  together {
+    enum EffectType {
+      DAMAGE
+      HEAL
+      DRAW_CARD
+      DISCARD_CARD
+      APPLY_STATUS_EFFECT
     }
 
     interface EffectBehavior {
-      + execute(effect: Effect, context: EffectContext): void
-      + generateDescription(effect: Effect): String
+      + execute(effect: EffectDefinition, context: EffectContext): void
+      + generateDescription(effect: EffectDefinition): String
     }
 
-    class DamageEffect
-    class HealEffect
-    class DrawCardEffect
-    class ApplyBurnEffect
+    class EffectExecutor {
+      - behaviorRegistry: EffectBehaviorRegistry
+      + executeEffects(effects: List<EffectDefinition>, context: EffectContext): void
+      + execute(effect: EffectDefinition, context: EffectContext): void
+    }
 
+    class EffectBehaviorRegistry {
+      - behaviors: Map<EffectType, EffectBehavior>
+      + getBehavior(type: EffectType): EffectBehavior
+    }
+
+    class DamageEffectBehavior
+    class HealEffectBehavior
+    class DrawCardEffectBehavior
+    class DiscardCardEffectBehavior
+    class ApplyStatusEffectBehavior
   }
 
+  ' Status Effects
+
+  together {
+    class StatusEffectDefinition {
+      - id: String
+      - identifier: String
+      - displayName: String
+      - stackingPolicy: StackingPolicy
+      - durationType: DurationType
+      - duration: Integer
+      - durationRefreshRule: DurationRefreshRule
+      - behaviors: List<StatusEffectBehaviorDefinition>
+    }
+
+    class StatusEffectInstance {
+      - id: int
+      - definition: StatusEffectDefinition
+      - stackCount: int
+      - remainingTurns: Integer
+    }
+
+    enum StackingPolicy {
+      STACK_COUNT
+      INDEPENDENT
+    }
+
+    enum DurationType {
+      TURN_COUNT
+      PERMANENT
+    }
+
+    enum DurationRefreshRule {
+      RESET
+      EXTEND
+      KEEP_LONGER
+      NO_CHANGE
+    }
+
+    interface StatusEffectBehaviorDefinition
+
+    class StatModifierDefinition {
+      - stat: StatType
+      - flatAmount: double
+      - multiplier: double
+    }
+
+    class ActionRestrictionDefinition {
+      - actionType: ActionType
+    }
+
+    class MovementRuleModifierDefinition {
+      - movementPattern: MovementPattern
+      - movementDistanceReduction: Integer
+      - canJumpOverOccupiedSpaces: Boolean
+    }
+
+    class StatModifierInstance {
+      - definition: StatModifierDefinition
+      - source: StatusEffectInstance
+    }
+
+    interface StatusEffectHolder {
+      + addStatusEffect(statusEffect: StatusEffectInstance): void
+      + removeStatusEffect(statusEffect: StatusEffectInstance): void
+      + getStatusEffects(): List<StatusEffectInstance>
+    }
+
+    class StatusEffectManager {
+      + updateDurations(gameState: GameState): void
+      + applyStatusEffect(holder: StatusEffectHolder, definition: StatusEffectDefinition, id: int): void
+    }
+
+    interface Modifiable {
+      + getActiveModifiers(): List<StatModifierInstance>
+    }
+
+    enum StatType {
+      MAX_HEALTH
+      ATTACK_DAMAGE
+      MOVEMENT_DISTANCE
+    }
+
+    enum ActionType {
+      MOVE
+      PLAY_CARD
+      USE_ATTACK
+      USE_SKILL
+      USE_ABILITY
+    }
+  }
+
+  ' Movement
+
+  together {
+    enum MovementPattern {
+      BASIC
+      DIAGONAL
+      HORIZONTAL
+      VERTICAL
+      RADIUS
+    }
+
+    class MovementRules {
+      - movementPattern: MovementPattern
+      - maxDistance: int
+      - canJumpOverOccupiedSpaces: boolean
+    }
+
+    class MovementCalculator {
+      + calculateEffectiveMovement(unit: UnitInstance): MovementRules
+      + calculateValidMoves(unit: UnitInstance, board: Board): Set<Position>
+    }
+
+    class StatCalculator {
+      + calculateEffectiveValue(baseValue: double, stat: StatType, target: Modifiable): double
+    }
+  }
+
+  ' Shared Definition Contract
+
+  interface GameDefinition {
+    + getId(): String
+    + getIdentifier(): String
+    + getDisplayName(): String
+  }
 }
+
+' ============================================================
+' Data
+' ============================================================
 
 package "com.cardchess.data" {
 
   class GameData {
-    - effects: List<Effect>
-    - attacks: List<Attack>
-    - skills: List<Skill>
-    - abilities: List<Ability>
-    - cards: List<Card>
-    - units: List<Unit>
-  }
-  
-  class GameDataUpdateChecker {
-    + checkForUpdates(): CompletableFuture<Boolean>
-    - calculateFileHash(file: File): String
+    - cards: GameDefinitionRegistry<CardDefinition>
+    - units: GameDefinitionRegistry<UnitDefinition>
+    - abilities: GameDefinitionRegistry<AbilityDefinition>
+    - attacks: GameDefinitionRegistry<AttackDefinition>
+    - skills: GameDefinitionRegistry<SkillDefinition>
+    - statusEffects: GameDefinitionRegistry<StatusEffectDefinition>
+    + GameData(cards: GameDefinitionRegistry<CardDefinition>, units: GameDefinitionRegistry<UnitDefinition>, abilities: GameDefinitionRegistry<AbilityDefinition>, attacks: GameDefinitionRegistry<AttackDefinition>, skills: GameDefinitionRegistry<SkillDefinition>, statusEffects: GameDefinitionRegistry<StatusEffectDefinition>)
+    + <T extends GameDefinition> getDefinitionById(type: Class<T>, id: String): T
+    + <T extends GameDefinition> getDefinitionByIdentifier(type: Class<T>, identifier: String): T
   }
 
-  class ExcelToJsonConverter {
-    + convert(excelFile: File, outputDirectory: File): ConversionResult
-    - readWorkbook(file: File): Workbook
-    - generateJsonFiles(): void
+  class GameDefinitionRegistry<T extends GameDefinition> {
+    - definitionsById: Map<String, T>
+    - definitionsByIdentifier: Map<String, T>
+    + GameDefinitionRegistry(definitions: List<T>)
+    + getById(id: String): T
+    + getByIdentifier(identifier: String): T
   }
+
+  class GameDataUpdateChecker {
+    + checkForUpdates(): boolean
+    - calculateWorkbookHash(file: File): String
+  }
+
+  class ExcelGameDataConverter {
+    + convert(excelFile: File, outputDirectory: File): GameDataConversionResult
+    - readWorkbook(file: File): Workbook
+    - writeJsonFiles(): void
+  }
+
+  note right of ExcelGameDataConverter
+    Collection ordering:
+    - Worksheet row order determines collection order.
+    - Rows are processed from top to bottom.
+    - JSON arrays preserve that order.
+    - No separate Order column is required.
+  end note
 
   class GameDataValidator {
-    + validateWorkbook(file: File): ValidationResult
-    + validateJson(directory: File): ValidationResult
+    + validateWorkbook(): GameDataValidationResult
+    + validateJson(): GameDataValidationResult
   }
 
   class GameDataLoader {
     + load(): GameData
-    - loadEffects(): List<Effect>
-    - loadAttacks(): List<Attack>
-    - loadSkills(): List<Skill>
-    - loadAbilities(): List<Ability>
-    - loadCards(): List<Card>
-    - loadUnits(): List<Unit>
+    - loadStatusEffects(): List<StatusEffectDefinition>
+    - loadAttacks(statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): List<AttackDefinition>
+    - loadSkills(statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): List<SkillDefinition>
+    - loadAbilities(statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): List<AbilityDefinition>
+    - loadUnits(attacks: GameDefinitionRegistry<AttackDefinition>, skills: GameDefinitionRegistry<SkillDefinition>, abilities: GameDefinitionRegistry<AbilityDefinition>): List<UnitDefinition>
+    - loadCards(units: GameDefinitionRegistry<UnitDefinition>, attacks: GameDefinitionRegistry<AttackDefinition>, skills: GameDefinitionRegistry<SkillDefinition>): List<CardDefinition>
+    - createDefinitionRegistry<T extends GameDefinition>(definitions: List<T>): GameDefinitionRegistry<T>
   }
 
-  class GameDataVersion {
+  class GameDataVersionInfo {
     - excelHash: String
     - lastUpdated: LocalDateTime
   }
 
-  class ValidationResult {
+  class GameDataValidationResult {
     - valid: boolean
     - errors: List<String>
   }
 
-  class ConversionResult {
+  class GameDataConversionResult {
     - successful: boolean
     - errors: List<String>
     + isSuccessful(): boolean
     + getErrors(): List<String>
   }
 
-  class EffectFactory {
-    + createEffect(data: JsonNode): Effect
+  class GameDataFactory {
+    - createEffect(data: JsonNode, statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): EffectDefinition
+    + createAttack(data: JsonNode, statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): AttackDefinition
+    + createSkill(data: JsonNode, statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): SkillDefinition
+    + createAbility(data: JsonNode, statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): AbilityDefinition
+    + createUnit(data: JsonNode, attacks: GameDefinitionRegistry<AttackDefinition>, skills: GameDefinitionRegistry<SkillDefinition>, abilities: GameDefinitionRegistry<AbilityDefinition>): UnitDefinition
+    + createCard(data: JsonNode, units: GameDefinitionRegistry<UnitDefinition>, attacks: GameDefinitionRegistry<AttackDefinition>, skills: GameDefinitionRegistry<SkillDefinition>): CardDefinition
+    + createStatusEffect(data: JsonNode): StatusEffectDefinition
   }
 
-  class CardFactory {
-    + createCard(data: JsonNode): Card
+  class ExcelWorkbookSetup {
+    + ensureWorkbookStructure(): WorkbookSetupResult
+    - findWorkbook(): File
+    - checkRequiredSheets(workbook: Workbook): void
+    - createMissingSheets(workbook: Workbook): void
+    - checkRequiredHeaders(workbook: Workbook): void
+    - addMissingHeaders(workbook: Workbook): void
+    - addCellInstructions(workbook: Workbook): void
   }
 
-  class UnitFactory {
-    + createUnit(data: JsonNode): Unit
+  class WorkbookSetupResult {
+    - successful: boolean
+    - errors: List<String>
+    - changes: List<String>
+    + isSuccessful(): boolean
+    + getErrors(): List<String>
+    + getChanges(): List<String>
   }
 
+  class GameDataSchema {
+    - sheets: List<SheetSchema>
+  }
+
+  class SheetSchema {
+    - name: String
+    - required: boolean
+    - columns: List<ColumnSchema>
+  }
+
+  class ColumnSchema {
+    - name: String
+    - type: ColumnType
+    - required: boolean
+  }
+
+  enum ColumnType {
+    STRING
+    INTEGER
+    NUMBER
+    BOOLEAN
+    ENUM
+  }
 }
 
-' Game Startup
+' ============================================================
+' Relationships: Application and Startup
+' ============================================================
 
-' See GameStartupProcess.puml for the startup workflow.
+' Startup workflow
 
-' Game Startup Relationships
-
-GameDataUpdateChecker --> GameDataVersion : checks stored version
+GameDataUpdateChecker --> GameDataVersionInfo : checks stored version
 GameStartupCoordinator ..> GameDataUpdateChecker : checks for updates
 GameStartupCoordinator ..> GameDataValidator : validates data
-GameStartupCoordinator ..> ExcelToJsonConverter : requests conversion
-ExcelToJsonConverter ..> ConversionResult : returns
+GameStartupCoordinator ..> ExcelGameDataConverter : requests conversion
 GameStartupCoordinator ..> GameDataLoader : loads game data
-GameStartupCoordinator ..> StartupView : communicates with
-
-' Game Data Conversion Relationships
-
-GameDataLoader ..> EffectFactory : uses
-GameDataLoader ..> CardFactory : uses
-GameDataLoader ..> UnitFactory : uses
-
-EffectFactory ..> Effect : creates
-CardFactory ..> Card : creates
-UnitFactory ..> Unit : creates
-
-GameDataLoader ..> GameData : creates
 GameStartupCoordinator ..> GameData : produces
+ExcelGameDataConverter ..> GameDataConversionResult : returns
+GameDataLoader ..> GameData : creates
 
-' Game Data Relationships
+' Game data management tool
 
-GameData "1" o-- "0..*" Effect : effects
-GameData "1" o-- "0..*" Attack : attacks
-GameData "1" o-- "0..*" Skill : skills
-GameData "1" o-- "0..*" Ability : abilities
-GameData "1" o-- "0..*" Card : cards
-GameData "1" o-- "0..*" Unit : units
+GameDataManagementTool ..> ExcelWorkbookSetup : runs
+GameDataManagementTool ..> GameDataValidator : runs
+GameDataManagementTool ..> ExcelGameDataConverter : runs
+ExcelWorkbookSetup ..> WorkbookSetupResult : returns
 
-' Model Inheritance
+' ============================================================
+' Relationships: Game Data
+' ============================================================
+
+' Schema structure
+
+GameDataSchema "1" *-- "1..*" SheetSchema
+SheetSchema "1" *-- "1..*" ColumnSchema
+ColumnSchema --> ColumnType
+
+' Schema usage
+
+ExcelWorkbookSetup ..> GameDataSchema : reads
+GameDataValidator ..> GameDataSchema : reads
+ExcelGameDataConverter ..> GameDataSchema : reads
+
+' Definition inheritance
+
+GameDefinition <|.. EffectSourceDefinition
+GameDefinition <|.. UnitDefinition
+GameDefinition <|.. CardDefinition
+GameDefinition <|.. StatusEffectDefinition
+
+' Registries and aggregate game data
+
+GameData *-- GameDefinitionRegistry : registries
+GameDefinitionRegistry ..> GameDefinition : manages
+
+' Definition creation
+
+GameDataLoader ..> GameDataFactory : creates definitions
+GameDataFactory ..> GameDefinitionRegistry : resolves references
+GameDataLoader ..> GameDefinitionRegistry : creates registries
+
+GameDataFactory ..> EffectDefinition : creates
+GameDataFactory ..> AttackDefinition : creates
+GameDataFactory ..> SkillDefinition : creates
+GameDataFactory ..> AbilityDefinition : creates
+GameDataFactory ..> UnitDefinition : creates
+GameDataFactory ..> CardDefinition : creates
+GameDataFactory ..> StatusEffectDefinition : creates
+
+' ============================================================
+' Relationships: Model
+' ============================================================
+
+' Inheritance: player agents
 
 PlayerAgent <|.. HumanPlayerAgent
 PlayerAgent <|.. CPUPlayerAgent
 
-Card <|-- UnitCard
-Card <|-- AttackCard
-Card <|-- SkillCard
+' Inheritance: card definitions
+
+CardDefinition <|-- AttackCardDefinition
+CardDefinition <|-- SkillCardDefinition
+CardDefinition <|-- UnitCardDefinition
+
+' Inheritance: game actions
 
 GameAction <|.. MoveUnitAction
-GameAction <|.. AttackUnitAction
+GameAction <|.. UseAttackAction
+GameAction <|.. UseSkillAction
+GameAction <|.. UseAbilityAction
 GameAction <|.. PlayCardAction
 GameAction <|.. DrawCardAction
+GameAction <|.. DiscardCardAction
 GameAction <|.. EndTurnAction
 
-' Model Relationships
-
-' Game State and Board
+' Game state and board
 
 GameState "1" *-- "1" Board : board
 GameState "1" *-- "2..*" Player : players
-GameState "1" --> "1" Player : currentPlayer
-
-Player "1" *-- "1" DeckList : deckList
-Player "1" *-- "0..*" CardInstance : owns
-Player "1" *-- "0..*" UnitInstance : owns
-
+GameState "1" --> "1" Player : current player
 Board "1" -- "0..*" UnitInstance : contains
 
-' Player Agents
+' Player ownership
 
+Player "1" *-- "1" DeckList : deck list
+Player "1" *-- "0..*" CardInstance : owns
+Player "1" *-- "0..*" UnitInstance : owns
 Player --> PlayerAgent : controlled by
 
-' Cards and Decks
+' Cards and decks
 
-DeckList "1" o-- "0..30" Card : definitions
+DeckList --> "0..30" CardDefinition : definitions
+CardInstance "0..*" --> "1" CardDefinition : instance of
+AttackCardDefinition --> "1" AttackDefinition : attack
+SkillCardDefinition --> "1" SkillDefinition : skill
+UnitCardDefinition --> UnitDefinition : references
 
-CardInstance "0..*" --> "1" Card : instance of
+' Units
 
-UnitCard --> Unit : references
-AttackCard --> Attack : references
-SkillCard --> Skill : references
+UnitInstance "0..*" --> "1" UnitDefinition : instance of
+UnitDefinition --> "0..*" AttackDefinition : attacks
+UnitDefinition --> "0..*" SkillDefinition : skills
+UnitDefinition --> "0..1" AbilityDefinition : ability
 
-' Units and Effects
+' ============================================================
+' Relationships: Effects and Targeting
+' ============================================================
 
-UnitInstance "0..*" --> "1" Unit : instance of
+' Effect source definitions
 
-Unit "1" o-- "0..*" Attack
-Unit "1" o-- "0..*" Skill
-Unit "1" o-- "0..1" Ability
+EffectSourceDefinition <|-- AttackDefinition
+EffectSourceDefinition <|-- SkillDefinition
+EffectSourceDefinition <|-- AbilityDefinition
+EffectSourceDefinition "1" *-- "0..*" EffectDefinition : effects (ordered)
 
-Attack "1" --> "0..*" Effect : effects (ordered)
-Skill "1" --> "0..*" Effect : effects (ordered)
-Ability "1" --> "0..*" Effect : effects (ordered)
+' Runtime effect sources
 
-Attack --> TargetType
-Skill --> TargetType
-Ability --> TargetType
+EffectSource <|.. UnitInstance
+EffectSource <|.. Player
 
-EffectBehavior <|.. DamageEffect
-EffectBehavior <|.. HealEffect
-EffectBehavior <|.. DrawCardEffect
-EffectBehavior <|.. ApplyBurnEffect
+' Targetable objects and selected targets
 
-Effect --> EffectBehavior : uses
-Effect --> EffectTarget
+Targetable <|.. UnitInstance
+Targetable <|.. Player
+Targetable <|.. Position
+Targetable <|.. CardInstance
 
-Effect ..> EffectContext : uses
+PlayCardAction *-- "0..1" TargetSelection : target selection
+UseAttackAction --> "0..1" TargetSelection : targets
+UseSkillAction --> "0..1" TargetSelection : targets
+UseAbilityAction --> "0..1" TargetSelection : targets
+TargetSelection --> "0..*" Targetable : selected targets
+MoveUnitAction --> UnitInstance : unit
+MoveUnitAction --> Position : destination
+DiscardCardAction --> CardInstance : card
+UseAttackAction --> AttackDefinition
+UseSkillAction --> SkillDefinition
+UseAbilityAction --> AbilityDefinition
+PlayCardAction --> CardInstance
 
-EffectContext --> GameState : game state
-EffectContext --> UnitInstance : source
-EffectContext --> Player : source player
-EffectContext --> "0..*" UnitInstance : selected targets
+' Effect targeting rules
 
-' View Inheritance
+EffectDefinition --> EffectType
+EffectDefinition "1" *-- "1" TargetSelectionRule : targeting rule
+TargetSelectionRule --> TargetSpecification
+TargetSelectionRule --> TargetSelectionMethod
+TargetSelectionRule --> TargetSelectionPattern
+
+' Effect behavior implementations
+
+EffectBehavior <|.. DamageEffectBehavior
+EffectBehavior <|.. HealEffectBehavior
+EffectBehavior <|.. DrawCardEffectBehavior
+EffectBehavior <|.. DiscardCardEffectBehavior
+EffectBehavior <|.. ApplyStatusEffectBehavior
+
+' Effect execution
+
+EffectExecutor --> EffectBehaviorRegistry : retrieves behaviors
+EffectBehaviorRegistry ..> EffectBehavior : provides
+EffectExecutor ..> EffectDefinition : executes
+EffectExecutor --> EffectContext
+EffectExecutor --> GameEventDispatcher : publishes events
+EffectExecutor --> StatusEffectManager : applies status effects
+EffectDefinition ..> EffectContext : uses
+EffectContext --> GameState
+EffectContext --> EffectSource : source
+EffectContext --> EffectSourceDefinition : definition
+EffectContext --> "0..1" TargetSelection : targets
+
+' Applying status effects
+
+ApplyStatusEffectBehavior ..> StatusEffectDefinition : applies
+EffectDefinition --> "0..1" StatusEffectDefinition : status effect to apply
+
+' ============================================================
+' Relationships: Status Effects and Modifiers
+' ============================================================
+
+' Status effect ownership and runtime instances
+
+StatusEffectHolder <|.. CardInstance
+StatusEffectHolder <|.. UnitInstance
+StatusEffectHolder <|.. Player
+
+StatusEffectHolder "1" o-- "0..*" StatusEffectInstance : active effects
+StatusEffectInstance --> StatusEffectDefinition : definition
+StatusEffectDefinition --> StackingPolicy
+StatusEffectDefinition --> DurationType
+StatusEffectDefinition --> DurationRefreshRule
+
+' Status effect components
+
+StatusEffectDefinition "1" *-- "0..*" StatusEffectBehaviorDefinition : behaviors
+StatusEffectBehaviorDefinition <|.. StatModifierDefinition
+StatusEffectBehaviorDefinition <|.. ActionRestrictionDefinition
+StatusEffectBehaviorDefinition <|.. MovementRuleModifierDefinition
+
+' Runtime stat modifiers
+
+Modifiable <|.. CardInstance
+Modifiable <|.. UnitInstance
+Modifiable <|.. Player
+
+StatusEffectInstance "1" *-- "0..*" StatModifierInstance : active stat modifiers
+StatModifierInstance --> "1" StatModifierDefinition : uses
+StatModifierInstance --> "1" StatusEffectInstance : source
+
+StatModifierDefinition --> StatType
+
+' Action restrictions
+
+ActionRestrictionDefinition --> ActionType
+ActionValidator ..> StatusEffectHolder : checks active effects
+ActionValidator ..> ActionRestrictionDefinition : enforces restrictions
+
+' Movement rule modifiers
+
+MovementRuleModifierDefinition --> MovementPattern
+MovementCalculator ..> StatusEffectHolder : reads active effects
+StatusEffectManager --> GameEventDispatcher : publishes expiration events
+StatusEffectManager --> StatusEffectDefinition : applies
+StatusEffectManager --> StatusEffectInstance : manages
+StatusEffectManager --> StatusEffectHolder : manages
+
+' Effective stat calculation
+
+StatCalculator ..> Modifiable : reads modifiers
+StatCalculator ..> StatModifierInstance : calculates
+
+' ============================================================
+' Relationships: Ability Triggers
+' ============================================================
+
+GameEvent <|.. UnitDamagedEvent
+GameEvent <|.. UnitDiedEvent
+GameEvent <|.. CardPlayedEvent
+GameEvent <|.. CardDrawnEvent
+GameEvent <|.. TurnStartedEvent
+GameEvent <|.. StatusEffectExpiredEvent
+
+GameEventDispatcher --> GameEventListener : notifies
+GameEventDispatcher ..> GameEvent : queues
+GameEventListener <|.. AbilityTriggerResolver
+AbilityTriggerResolver ..> GameEventDispatcher : subscribes to
+AbilityTriggerResolver --> GameEventDispatcher : publishes resulting events
+
+AbilityDefinition "1" *-- "0..*" AbilityTriggerDefinition : triggers
+AbilityDefinition --> ActivationType
+AbilityTriggerDefinition --> GameEventType
+AbilityTriggerDefinition "1" *-- "0..*" TriggerConditionDefinition : conditions
+
+TriggerConditionDefinition <|.. DamagedUnitIsAbilityOwnerCondition
+TriggerConditionDefinition <|.. DeadUnitIsAbilityOwnerCondition
+TriggerConditionDefinition <|.. DeadUnitIsEnemyCondition
+TriggerConditionDefinition <|.. EventSourceIsEnemyCondition
+TriggerConditionDefinition <|.. DamageAmountCondition
+
+AbilityTriggerResolver ..> AbilityTriggerDefinition : evaluates
+AbilityTriggerResolver ..> TriggerConditionDefinition : checks
+AbilityTriggerResolver --> EffectExecutor : executes triggered ability effects
+
+' ============================================================
+' Relationships: Movement
+' ============================================================
+
+UnitDefinition *-- "1" MovementRules : base movement rules
+MovementCalculator ..> MovementRules : calculates
+MovementRules --> MovementPattern
+MovementCalculator ..> UnitInstance : reads
+MovementCalculator ..> Board : checks
+
+' ============================================================
+' Relationships: View
+' ============================================================
+
+' View inheritance
 
 DrawPileView --|> PileView
 DiscardPileView --|> PileView
 
+' Startup view
+
 GameStartupCoordinator ..> StartupView : communicates with
 
-' View Composition
+' View composition
 
 GameLayout "1" *-- "2" PlayerArea
 GameLayout "1" *-- "1" BoardView
-
 PlayerArea "1" *-- "1" HandView
 PlayerArea "1" *-- "1" DrawPileView
 PlayerArea "1" *-- "1" DiscardPileView
-
 HandView "1" *-- "0..*" CardView
 DiscardPileView "1" *-- "0..1" CardView
 
-' View and Model Relationships
+' View and model relationships
 
 PlayerArea --> Player : displays
 CardView --> CardInstance : displays
@@ -508,12 +1064,68 @@ HandView ..> Player : displays hand
 PileView ..> Player : displays pile
 BoardView ..> Board : displays
 
-' Controller Relationships
+' ============================================================
+' Relationships: Controller
+' ============================================================
 
 GameController --> GameState : manages
-GameController --> Player : manages
-GameController --> GameLayout : updates
+GameController ..> Player : uses
 GameController ..> GameAction : executes
+GameController --> ActionValidator : validates actions
+GameController --> EffectExecutor : executes effects
+GameController --> MovementCalculator : calculates movement
+GameController --> StatCalculator : calculates effective stats
+GameController --> GameEventDispatcher : processes events
+GameController --> StatusEffectManager : manages lifecycle
 GameController ..> EffectContext : creates
+
+note right of StatusEffectDefinition
+  Duration configuration:
+  - TURN_COUNT requires duration.
+  - PERMANENT has no duration.
+  - DurationRefreshRule is only used when:
+    - stackingPolicy is STACK_COUNT
+    - durationType is TURN_COUNT
+  - Otherwise, durationRefreshRule is unused.
+end note
+
+note right of GameController
+  Action execution:
+  - MoveUnitAction: updates board position.
+  - UseAttackAction: executes attack effects.
+  - UseSkillAction: executes skill effects.
+  - UseAbilityAction: executes manual ability effects.
+  - PlayCardAction: executes card effects
+    and moves the card to the discard pile.
+  - DrawCardAction: draws cards.
+  - DiscardCardAction: discards a card.
+  - EndTurnAction: transitions to the next turn.
+
+  Event processing:
+  - Complete all effects of the current action.
+  - Process the event queue after action execution.
+  - Events generated by triggered abilities
+    are appended to the queue.
+  - Continue processing until the queue is empty.
+end note
+
+note right of GameEventDispatcher
+  Event processing:
+  - Events are added to the queue.
+  - Events are processed in FIFO order.
+  - All listeners finish processing the current event
+    before the next event is processed.
+  - Events published during processing are appended
+    to the end of the queue.
+end note
+
+note right of MovementRuleModifierDefinition
+  movementDistanceReduction represents the amount
+  of movement distance to reduce.
+
+  Multiple reductions are additive.
+
+  Effective distance cannot be below 0.
+end note
 
 @enduml

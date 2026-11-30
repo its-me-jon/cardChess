@@ -1,1 +1,6 @@
 demo/target
+
+# Microsoft Excel temporary lock files
+~$*.xlsx
+~$*.xls
+~$*.xlsm

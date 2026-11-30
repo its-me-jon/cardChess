@@ -1,5 +1,6 @@
-@startuml
-title View and UI
+
+@startuml ViewAndUI
+title Game View and User Interface
 
 left to right direction
 
@@ -9,7 +10,9 @@ hide empty members
 
 package "com.cardchess.view" {
 
+  ' ============================================================
   ' Main Game Layout
+  ' ============================================================
 
   together {
     class GameLayout {
@@ -19,6 +22,7 @@ package "com.cardchess.view" {
     }
 
     class PlayerArea {
+      - player: Player
       - drawPile: DrawPileView
       - hand: HandView
       - discardPile: DiscardPileView
@@ -27,7 +31,9 @@ package "com.cardchess.view" {
     class BoardView
   }
 
-  ' Card and Pile Views
+  ' ============================================================
+  ' Cards and Piles
+  ' ============================================================
 
   together {
     class HandView
@@ -46,45 +52,99 @@ package "com.cardchess.view" {
       - card: CardInstance
     }
   }
+
+  ' ============================================================
+  ' Startup Interface
+  ' ============================================================
+
+  interface StartupView {
+    + requestDataUpdate(): CompletableFuture<Boolean>
+    + showUpdateError(errors: List<String>): void
+    + showStartupError(error: String): void
+    + showStartupComplete(): void
+  }
 }
 
 package "com.cardchess.controller" {
-  class GameController
+
+  class GameStartupCoordinator {
+    + initializeGame(): CompletableFuture<GameData>
+    - checkForDataUpdates(): CompletableFuture<Boolean>
+    - handleUpdateDecision(): CompletableFuture<Boolean>
+    - updateGameData(): CompletableFuture<Void>
+    - loadGameData(): CompletableFuture<GameData>
+  }
 }
 
-package "com.cardchess.model" {
-  class Player
-  class Board
-  class CardInstance
-}
-
+' ============================================================
 ' View Inheritance
+' ============================================================
 
 DrawPileView --|> PileView
 DiscardPileView --|> PileView
 
-' View Composition
+' ============================================================
+' Game Layout Composition
+' ============================================================
 
-GameLayout "1" *-- "2" PlayerArea
-GameLayout "1" *-- "1" BoardView
+GameLayout "1" *-- "2" PlayerArea : player areas
+GameLayout "1" *-- "1" BoardView : board
 
-PlayerArea "1" *-- "1" HandView
-PlayerArea "1" *-- "1" DrawPileView
-PlayerArea "1" *-- "1" DiscardPileView
+PlayerArea "1" *-- "1" HandView : hand
+PlayerArea "1" *-- "1" DrawPileView : draw pile
+PlayerArea "1" *-- "1" DiscardPileView : discard pile
 
-HandView "1" *-- "0..*" CardView
-DiscardPileView "1" *-- "0..1" CardView
+HandView "1" *-- "0..*" CardView : cards
+DiscardPileView "1" *-- "0..1" CardView : top card
 
+' ============================================================
 ' View and Model Relationships
+' ============================================================
 
 PlayerArea --> Player : displays
-CardView --> CardInstance : displays
 HandView ..> Player : displays hand
 PileView ..> Player : displays pile
+
+CardView --> CardInstance : displays
 BoardView ..> Board : displays
 
-' Controller Relationships
+' ============================================================
+' Startup Relationships
+' ============================================================
 
-GameController --> GameLayout : updates
+GameStartupCoordinator ..> StartupView : communicates with
+GameStartupCoordinator ..> GameData : produces
+
+note right of GameLayout
+  Main game interface:
+
+  - Displays both player areas.
+  - Displays the game board.
+  - Coordinates the main visual layout.
+end note
+
+note right of PlayerArea
+  Displays the state of one player:
+
+  - Draw pile
+  - Hand
+  - Discard pile
+end note
+
+note right of CardView
+  Displays a CardInstance.
+
+  Card-specific visual information can
+  be retrieved through its definition.
+end note
+
+note bottom of StartupView
+  Startup interface responsibilities:
+
+  - Request permission for data updates.
+  - Display update errors.
+  - Display startup errors.
+  - Indicate successful initialization.
+end note
 
 @enduml

@@ -1,4 +1,5 @@
-@startuml
+
+@startuml CoreGameModel
 title Core Game Model
 
 left to right direction
@@ -9,7 +10,9 @@ hide empty members
 
 package "com.cardchess.model" {
 
-  ' Game State and Players
+  ' ============================================================
+  ' Game State
+  ' ============================================================
 
   together {
     class GameState {
@@ -26,15 +29,13 @@ package "com.cardchess.model" {
       - discardPile: List<CardInstance>
       - units: List<UnitInstance>
       - agent: PlayerAgent
-    }
-
-    class DeckList {
-      - cards: List<Card>
-      {static} - MAX_SIZE: int = 30
+      + drawCards(amount: int): List<CardInstance>
     }
   }
 
-  ' Board and Positions
+  ' ============================================================
+  ' Board and Position
+  ' ============================================================
 
   together {
     class Board {
@@ -46,7 +47,7 @@ package "com.cardchess.model" {
       + removeUnit(position: Position): UnitInstance
       + getUnitAt(position: Position): UnitInstance
       + containsUnit(unit: UnitInstance): boolean
-      + isValidPosition(position: Position): boolean
+      + isWithinBounds(position: Position): boolean
     }
 
     class Position <<record>> {
@@ -54,52 +55,57 @@ package "com.cardchess.model" {
       - column: int
     }
   }
-
-  ' Runtime Instances
-
-  together {
-    class CardInstance {
-      - id: int
-      - card: Card
-      - owner: Player
-    }
-
-    class UnitInstance {
-      - id: int
-      - health: int
-      - position: Position
-      - owner: Player
-      - unit: Unit
-      + isAlive(): boolean
-      + takeDamage(damage: int): void
-      + heal(health: int): void
-    }
-  }
-
-  ' Player Agents
-
-  interface PlayerAgent
 }
 
-' Game State Relationships
+' ============================================================
+' Relationships
+' ============================================================
+
+' Game state ownership
 
 GameState "1" *-- "1" Board : board
 GameState "1" *-- "2..*" Player : players
-GameState "1" --> "1" Player : currentPlayer
+GameState "1" --> "1" Player : current player
 
-Player "1" *-- "1" DeckList : deckList
+' Player ownership
+
+Player "1" *-- "1" DeckList : deck list
 Player "1" *-- "0..*" CardInstance : owns
 Player "1" *-- "0..*" UnitInstance : owns
-
 Player --> PlayerAgent : controlled by
 
-' Board Relationships
+' Card piles
+
+Player "1" *-- "0..*" CardInstance : owns
+
+' Board placement
 
 Board "1" -- "0..*" UnitInstance : contains
+UnitInstance --> Position : position
 
-CardInstance "0..*" --> "1" Card : instance of
-UnitInstance "0..*" --> "1" Unit : instance of
+note right of Player
+  Card management:
+  - Owns the hand, draw pile, and discard pile.
+  - drawCards(amount) moves cards from the
+    draw pile into the hand.
+  - Returns the cards successfully drawn.
+  - Does not publish game events.
+end note
 
-DeckList "1" o-- "0..30" Card : definitions
+note right of Board
+  Board responsibilities:
+  - Maintains unit positions.
+  - Validates board boundaries.
+  - Handles placement, movement, and removal.
+  - Does not determine unit ownership.
+end note
+
+note bottom of GameState
+  GameState represents the current state
+  of a running game.
+
+  GameController manages turn transitions
+  and updates the current player.
+end note
 
 @enduml

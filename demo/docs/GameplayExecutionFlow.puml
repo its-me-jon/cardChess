@@ -1,0 +1,262 @@
+
+' ============================================================
+' Gameplay Execution Flow
+' ============================================================
+'
+' Diagrams:
+' 1. Action Execution
+' 2. Turn Transition
+'
+' ============================================================
+
+
+' ============================================================
+' 1. Action Execution
+' ============================================================
+
+@startuml ActionExecution
+title Action Execution
+
+autonumber
+
+actor Player
+participant GameController
+participant ActionValidator
+participant EffectExecutor
+participant EffectBehaviorRegistry
+participant GameEventDispatcher
+participant AbilityTriggerResolver
+participant StatusEffectManager
+participant GameState
+
+Player -> GameController : submitAction(player, action)
+
+GameController -> ActionValidator : validate(action, player, gameState)
+ActionValidator --> GameController : validationResult
+
+alt Action is invalid
+    GameController --> Player : reject action
+
+else Action is valid
+
+    GameController -> GameController : executeAction(action)
+
+    alt Action requires effect execution
+        GameController -> EffectExecutor : executeEffects(effects, context)
+
+        loop For each effect
+            EffectExecutor -> EffectBehaviorRegistry : getBehavior(effect.type)
+            EffectBehaviorRegistry --> EffectExecutor : behavior
+
+            EffectExecutor -> EffectExecutor : execute effect behavior
+
+            opt Effect modifies game state
+                EffectExecutor -> GameState : update game state
+            end
+
+            opt Effect applies a status effect
+                EffectExecutor -> StatusEffectManager : applyStatusEffect(holder, definition, id)
+                StatusEffectManager --> EffectExecutor : application complete
+            end
+
+            opt Effect generates a game event
+                EffectExecutor -> GameEventDispatcher : publish(event)
+
+                note right
+                    Event is added to the queue.
+                    It is not processed immediately.
+                end note
+            end
+        end
+
+        EffectExecutor --> GameController : effects complete
+
+    else Action does not require effect execution
+        GameController -> GameState : update game state
+    end
+
+    ' Process events after the complete action has executed.
+
+    GameController -> GameEventDispatcher : processQueue()
+
+    loop While event queue is not empty
+        GameEventDispatcher -> GameEventDispatcher : dequeue next event
+
+        GameEventDispatcher -> AbilityTriggerResolver : onEvent(event)
+
+        AbilityTriggerResolver -> AbilityTriggerResolver : find matching triggers
+        AbilityTriggerResolver -> AbilityTriggerResolver : evaluate trigger conditions
+
+        opt Matching triggered ability found
+            AbilityTriggerResolver -> EffectExecutor : executeEffects(effects, context)
+
+            loop For each triggered effect
+                EffectExecutor -> EffectBehaviorRegistry : getBehavior(effect.type)
+                EffectBehaviorRegistry --> EffectExecutor : behavior
+                EffectExecutor -> EffectExecutor : execute effect behavior
+
+                opt Triggered effect applies a status effect
+                    EffectExecutor -> StatusEffectManager : applyStatusEffect(holder, definition, id)
+                    StatusEffectManager --> EffectExecutor : application complete
+                end
+
+                opt Triggered effect generates another event
+                    EffectExecutor -> GameEventDispatcher : publish(event)
+                end
+            end
+
+            EffectExecutor --> AbilityTriggerResolver : effects complete
+        end
+
+        AbilityTriggerResolver --> GameEventDispatcher : event handling complete
+
+        note over GameEventDispatcher
+            Events generated during processing are appended
+            to the queue and processed after the current event.
+        end note
+    end
+
+    GameEventDispatcher --> GameController : queue empty
+    GameController --> Player : action complete
+
+end
+
+@enduml
+
+
+' ============================================================
+' 2. Turn Transition
+' ============================================================
+
+@startuml TurnTransition
+title Turn Transition
+
+autonumber
+
+participant GameController
+participant GameState
+participant StatusEffectManager
+participant Player
+participant GameEventDispatcher
+participant AbilityTriggerResolver
+participant EffectExecutor
+
+' ============================================================
+' End Current Turn
+' ============================================================
+
+GameController -> GameController : execute EndTurnAction
+GameController -> GameController : complete remaining end-of-turn processing
+
+note over GameController
+    The current player's turn is ending.
+    Status effects tick once at the end of every player's turn.
+end note
+
+GameController -> StatusEffectManager : updateDurations(gameState)
+
+loop For each active status effect
+    StatusEffectManager -> StatusEffectManager : check duration type
+
+    alt Duration type is TURN_COUNT
+        StatusEffectManager -> StatusEffectManager : decrement remainingTurns
+
+        alt remainingTurns <= 0
+            StatusEffectManager -> StatusEffectManager : remove expired effect
+            StatusEffectManager -> GameEventDispatcher : publish(StatusEffectExpiredEvent)
+        else Effect remains active
+            StatusEffectManager -> StatusEffectManager : retain effect
+        end
+
+    else Duration type is PERMANENT
+        StatusEffectManager -> StatusEffectManager : retain effect
+    end
+end
+
+StatusEffectManager --> GameController : duration update complete
+
+' Process expiration events before switching players.
+
+GameController -> GameEventDispatcher : processQueue()
+
+loop While event queue is not empty
+    GameEventDispatcher -> GameEventDispatcher : dequeue next event
+    GameEventDispatcher -> AbilityTriggerResolver : onEvent(event)
+
+    opt Matching triggered ability found
+        AbilityTriggerResolver -> AbilityTriggerResolver : evaluate conditions
+        AbilityTriggerResolver -> EffectExecutor : executeEffects(effects, context)
+        EffectExecutor --> AbilityTriggerResolver : effects complete
+    end
+
+    AbilityTriggerResolver --> GameEventDispatcher : event handling complete
+end
+
+GameEventDispatcher --> GameController : queue empty
+
+' ============================================================
+' Begin Next Turn
+' ============================================================
+
+GameController -> GameState : switch current player
+GameController -> GameState : increment turn number
+
+GameController -> GameController : startTurn()
+
+' ------------------------------------------------------------
+' Turn-Start Event Processing
+' ------------------------------------------------------------
+
+GameController -> GameEventDispatcher : publish(TurnStartedEvent)
+GameController -> GameEventDispatcher : processQueue()
+
+loop While event queue is not empty
+    GameEventDispatcher -> GameEventDispatcher : dequeue next event
+    GameEventDispatcher -> AbilityTriggerResolver : onEvent(event)
+
+    opt Matching triggered ability found
+        AbilityTriggerResolver -> AbilityTriggerResolver : evaluate conditions
+        AbilityTriggerResolver -> EffectExecutor : executeEffects(effects, context)
+        EffectExecutor --> AbilityTriggerResolver : effects complete
+    end
+
+    AbilityTriggerResolver --> GameEventDispatcher : event handling complete
+end
+
+GameEventDispatcher --> GameController : queue empty
+
+' ------------------------------------------------------------
+' Automatic Card Draw
+' ------------------------------------------------------------
+
+GameController -> Player : drawCards(configuredDrawAmount)
+Player --> GameController : drawnCards: List<CardInstance>
+
+loop For each successfully drawn card
+    GameController -> GameEventDispatcher : publish(CardDrawnEvent)
+end
+
+' ------------------------------------------------------------
+' Card-Drawn Event Processing
+' ------------------------------------------------------------
+
+GameController -> GameEventDispatcher : processQueue()
+
+loop While event queue is not empty
+    GameEventDispatcher -> GameEventDispatcher : dequeue next event
+    GameEventDispatcher -> AbilityTriggerResolver : onEvent(event)
+
+    opt Matching triggered ability found
+        AbilityTriggerResolver -> AbilityTriggerResolver : evaluate conditions
+        AbilityTriggerResolver -> EffectExecutor : executeEffects(effects, context)
+        EffectExecutor --> AbilityTriggerResolver : effects complete
+    end
+
+    AbilityTriggerResolver --> GameEventDispatcher : event handling complete
+end
+
+GameEventDispatcher --> GameController : queue empty
+
+GameController -> GameController : allow player to take actions
+
+@enduml

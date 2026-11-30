@@ -1,4 +1,5 @@
-@startuml
+
+@startuml ActionsAndGameControl
 title Actions and Game Control
 
 left to right direction
@@ -9,22 +10,30 @@ hide empty members
 
 package "com.cardchess.controller" {
 
+  ' ============================================================
   ' Game Controller
+  ' ============================================================
 
   class GameController {
     - gameState: GameState
     - nextUnitId: int
     - nextCardId: int
+    - nextStatusEffectId: int
     + startTurn(): void
     + submitAction(player: Player, action: GameAction): void
     - executeAction(action: GameAction): void
-    - checkGameOver(): boolean
+    - isGameOver(): boolean
+    - generateUnitInstanceId(): int
+    - generateCardInstanceId(): int
+    - generateStatusEffectInstanceId(): int
   }
 }
 
 package "com.cardchess.model" {
 
+  ' ============================================================
   ' Actions
+  ' ============================================================
 
   together {
     interface GameAction
@@ -32,19 +41,29 @@ package "com.cardchess.model" {
     class MoveUnitAction {
       - unit: UnitInstance
       - destination: Position
-      + MoveUnitAction(unit: UnitInstance, destination: Position)
     }
 
-    class AttackUnitAction {
-      - attacker: UnitInstance
-      - target: UnitInstance
-      - attack: Attack
-      + AttackUnitAction(attacker: UnitInstance, target: UnitInstance, attack: Attack)
+    class UseAttackAction {
+      - source: UnitInstance
+      - attack: AttackDefinition
+      - targetSelection: TargetSelection
+    }
+
+    class UseSkillAction {
+      - source: UnitInstance
+      - skill: SkillDefinition
+      - targetSelection: TargetSelection
+    }
+
+    class UseAbilityAction {
+      - source: UnitInstance
+      - ability: AbilityDefinition
+      - targetSelection: TargetSelection
     }
 
     class PlayCardAction {
       - card: CardInstance
-      + PlayCardAction(card: CardInstance)
+      - targetSelection: TargetSelection
     }
 
     class DrawCardAction {
@@ -52,12 +71,34 @@ package "com.cardchess.model" {
       + DrawCardAction(amount: int)
     }
 
+    class DiscardCardAction {
+      - card: CardInstance
+      + DiscardCardAction(card: CardInstance)
+    }
+
     class EndTurnAction {
       + EndTurnAction()
     }
   }
 
+  ' ============================================================
+  ' Action Validation
+  ' ============================================================
+
+  together {
+    class ActionValidator {
+      + validate(action: GameAction, player: Player, gameState: GameState): ActionValidationResult
+    }
+
+    class ActionValidationResult {
+      - valid: boolean
+      - errors: List<String>
+    }
+  }
+
+  ' ============================================================
   ' Player Agents
+  ' ============================================================
 
   together {
     interface PlayerAgent {
@@ -74,50 +115,249 @@ package "com.cardchess.model" {
     class CPUPlayerAgent
   }
 
-  ' Effect Resolution Context
+  ' ============================================================
+  ' Game Events
+  ' ============================================================
 
-  class EffectContext {
-    - gameState: GameState
-    - source: UnitInstance
-    - selectedTargets: List<UnitInstance>
-    - sourcePlayer: Player
+  together {
+    interface GameEvent {
+      + getType(): GameEventType
+    }
+
+    class UnitDamagedEvent {
+      - damagedUnit: UnitInstance
+      - source: EffectSource
+      - damageAmount: int
+    }
+
+    class UnitDiedEvent {
+      - deadUnit: UnitInstance
+      - killer: EffectSource
+    }
+
+    class CardPlayedEvent {
+      - player: Player
+      - card: CardInstance
+    }
+
+    class CardDrawnEvent {
+      - player: Player
+      - card: CardInstance
+    }
+
+    class TurnStartedEvent {
+      - player: Player
+      - turnNumber: int
+    }
+
+    class StatusEffectExpiredEvent {
+      - holder: StatusEffectHolder
+      - statusEffect: StatusEffectInstance
+    }
+
+    enum GameEventType {
+      UNIT_DAMAGED
+      UNIT_DIED
+      CARD_PLAYED
+      CARD_DRAWN
+      TURN_STARTED
+      STATUS_EFFECT_EXPIRED
+    }
+  }
+
+  ' ============================================================
+  ' Event Processing
+  ' ============================================================
+
+  together {
+    interface GameEventListener {
+      + onEvent(event: GameEvent): void
+    }
+
+    class GameEventDispatcher {
+      - listeners: List<GameEventListener>
+      - eventQueue: Queue<GameEvent>
+      - processing: boolean
+      + publish(event: GameEvent): void
+      + subscribe(listener: GameEventListener): void
+      + processQueue(): void
+    }
+
+    class AbilityTriggerResolver {
+      + onEvent(event: GameEvent): void
+      - findMatchingTriggers(event: GameEvent): List<AbilityTriggerDefinition>
+      - evaluateConditions(trigger: AbilityTriggerDefinition, event: GameEvent): boolean
+      - activateAbility(owner: EffectSource, ability: AbilityDefinition, event: GameEvent): void
+    }
+  }
+
+  ' ============================================================
+  ' Supporting Systems
+  ' ============================================================
+
+  class EffectExecutor {
+    + executeEffects(effects: List<EffectDefinition>, context: EffectContext): void
+    + execute(effect: EffectDefinition, context: EffectContext): void
+  }
+
+  class StatusEffectManager {
+    + updateDurations(gameState: GameState): void
+    + applyStatusEffect(holder: StatusEffectHolder, definition: StatusEffectDefinition, id: int): void
   }
 }
 
-' Action Inheritance
+' ============================================================
+' Action Relationships
+' ============================================================
 
 GameAction <|.. MoveUnitAction
-GameAction <|.. AttackUnitAction
+GameAction <|.. UseAttackAction
+GameAction <|.. UseSkillAction
+GameAction <|.. UseAbilityAction
 GameAction <|.. PlayCardAction
 GameAction <|.. DrawCardAction
+GameAction <|.. DiscardCardAction
 GameAction <|.. EndTurnAction
 
-' Agent Inheritance
+MoveUnitAction --> UnitInstance : unit
+MoveUnitAction --> Position : destination
+
+UseAttackAction --> UnitInstance : source
+UseAttackAction --> AttackDefinition : attack
+UseAttackAction --> TargetSelection : targets
+
+UseSkillAction --> UnitInstance : source
+UseSkillAction --> SkillDefinition : skill
+UseSkillAction --> TargetSelection : targets
+
+UseAbilityAction --> UnitInstance : source
+UseAbilityAction --> AbilityDefinition : ability
+UseAbilityAction --> TargetSelection : targets
+
+PlayCardAction --> CardInstance : card
+PlayCardAction --> TargetSelection : targets
+
+DiscardCardAction --> CardInstance : card
+
+' ============================================================
+' Player Agent Relationships
+' ============================================================
 
 PlayerAgent <|.. HumanPlayerAgent
 PlayerAgent <|.. CPUPlayerAgent
 
+Player --> PlayerAgent : controlled by
+
+' ============================================================
+' Validation Relationships
+' ============================================================
+
+ActionValidator ..> GameAction : validates
+ActionValidator ..> Player : checks
+ActionValidator ..> GameState : checks
+ActionValidator ..> ActionValidationResult : returns
+ActionValidator ..> StatusEffectHolder : checks restrictions
+ActionValidator ..> ActionRestrictionDefinition : enforces
+
+' ============================================================
+' Event Relationships
+' ============================================================
+
+GameEvent <|.. UnitDamagedEvent
+GameEvent <|.. UnitDiedEvent
+GameEvent <|.. CardPlayedEvent
+GameEvent <|.. CardDrawnEvent
+GameEvent <|.. TurnStartedEvent
+GameEvent <|.. StatusEffectExpiredEvent
+
+GameEvent --> GameEventType : type
+
+GameEventListener <|.. AbilityTriggerResolver
+
+GameEventDispatcher --> GameEventListener : notifies
+GameEventDispatcher ..> GameEvent : queues
+
+AbilityTriggerResolver ..> AbilityTriggerDefinition : evaluates
+AbilityTriggerResolver ..> TriggerConditionDefinition : checks
+AbilityTriggerResolver --> EffectExecutor : executes triggered effects
+AbilityTriggerResolver --> GameEventDispatcher : publishes resulting events
+
+' ============================================================
+' Supporting System Relationships
+' ============================================================
+
+EffectExecutor --> GameEventDispatcher : publishes events
+EffectExecutor --> StatusEffectManager : applies status effects
+
+StatusEffectManager --> GameEventDispatcher : publishes expiration events
+StatusEffectManager ..> GameState : updates durations
+StatusEffectManager ..> StatusEffectHolder : manages effects
+
+' ============================================================
 ' Controller Relationships
+' ============================================================
 
 GameController --> GameState : manages
-GameController --> Player : manages
+GameController --> ActionValidator : validates actions
+GameController --> EffectExecutor : executes effects
+GameController --> GameEventDispatcher : processes events
+GameController --> StatusEffectManager : manages lifecycle
 GameController ..> GameAction : executes
+GameController ..> Player : uses
 GameController ..> EffectContext : creates
 
-' Action Relationships
+note right of GameController
+  Action execution:
+  - Validate the submitted action.
+  - Reject invalid actions.
+  - Execute valid actions.
+  - Complete all effects before
+    processing the event queue.
+  - Process queued events until empty.
 
-MoveUnitAction --> UnitInstance
-MoveUnitAction --> Position
+  Turn transition:
+  - Complete end-of-turn processing.
+  - Update status-effect durations.
+  - Process expiration events.
+  - Switch current player.
+  - Increment turn number.
+  - Start the next turn.
+end note
 
-AttackUnitAction --> UnitInstance : attacker / target
-AttackUnitAction --> Attack
+note right of GameEventDispatcher
+  Event processing:
+  - publish() adds events to the queue.
+  - Events are processed in FIFO order.
+  - processQueue() drains the queue.
+  - Events published during processing
+    are appended to the queue.
+  - Nested queue processing is prevented
+    while already processing.
+end note
 
-PlayCardAction --> CardInstance
+note bottom of GameController
+  Start-of-turn ordering:
 
-' Agent Relationships
+  1. Publish TurnStartedEvent.
+  2. Process turn-start triggers and
+     all resulting events.
+  3. Automatically draw configured cards.
+  4. Publish one CardDrawnEvent per card.
+  5. Process card-drawn triggers and
+     all resulting events.
+  6. Allow the player to take actions.
 
-Player --> PlayerAgent : controlled by
-PlayerAgent ..> GameState : evaluates
-PlayerAgent ..> Player : evaluates
+  Automatic draws are not DrawCardActions.
+end note
+
+note bottom of AbilityTriggerResolver
+  Triggered ability activation:
+  - Find triggers matching the event type.
+  - Evaluate trigger conditions.
+  - Activate matching abilities.
+  - Execute their effects.
+  - Resulting events are queued for
+    subsequent processing.
+end note
 
 @enduml

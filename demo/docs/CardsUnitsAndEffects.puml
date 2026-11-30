@@ -1,4 +1,5 @@
-@startuml
+
+@startuml CardsUnitsAndEffects
 title Cards, Units, and Effects
 
 left to right direction
@@ -9,43 +10,66 @@ hide empty members
 
 package "com.cardchess.model" {
 
-  ' Cards and Card Instances
+  ' ============================================================
+  ' Shared Definition Contract
+  ' ============================================================
+
+  interface GameDefinition {
+    + getId(): String
+    + getIdentifier(): String
+    + getDisplayName(): String
+  }
+
+  ' ============================================================
+  ' Cards and Decks
+  ' ============================================================
 
   together {
-    abstract class Card {
+    class DeckList {
+      - cards: List<CardDefinition>
+      {static} - MAX_SIZE: int = 30
+    }
+
+    abstract class CardDefinition {
+      - id: String
+      - identifier: String
       - displayName: String
       + createInstance(id: int): CardInstance
     }
 
     class CardInstance {
       - id: int
-      - card: Card
+      - definition: CardDefinition
       - owner: Player
     }
 
-    class UnitCard {
-      - unit: Unit
+    class UnitCardDefinition {
+      - unit: UnitDefinition
     }
 
-    class AttackCard {
-      - attack: Attack
+    class AttackCardDefinition {
+      - attack: AttackDefinition
     }
 
-    class SkillCard {
-      - skill: Skill
+    class SkillCardDefinition {
+      - skill: SkillDefinition
     }
   }
 
-  ' Units and Unit Instances
+  ' ============================================================
+  ' Units
+  ' ============================================================
 
   together {
-    class Unit {
+    class UnitDefinition {
+      - id: String
+      - identifier: String
       - displayName: String
       - maxHealth: int
-      - attacks: List<Attack>
-      - skills: List<Skill>
-      - ability: Ability
-      + createInstance(id: int): UnitInstance
+      - attacks: List<AttackDefinition>
+      - skills: List<SkillDefinition>
+      - ability: AbilityDefinition
+      - movementRules: MovementRules
     }
 
     class UnitInstance {
@@ -53,134 +77,471 @@ package "com.cardchess.model" {
       - health: int
       - position: Position
       - owner: Player
-      - unit: Unit
+      - definition: UnitDefinition
+      + getPosition(): Position
+      + getHealth(): int
+      + getOwner(): Player
+      + getDefinition(): UnitDefinition
+      + getId(): int
       + isAlive(): boolean
       + takeDamage(damage: int): void
       + heal(health: int): void
     }
   }
 
-  ' Attacks, Skills, and Abilities
+  ' ============================================================
+  ' Effect Sources and Definitions
+  ' ============================================================
 
   together {
-    class Attack {
-      - displayName: String
-      - description: String
-      - targetType: TargetType
-      - effects: List<Effect>
+    interface EffectSource {
+      + getSourcePlayer(): Player
     }
 
-    class Skill {
+    abstract class EffectSourceDefinition {
+      - id: String
+      - identifier: String
       - displayName: String
-      - description: String
-      - targetType: TargetType
-      - effects: List<Effect>
+      - effects: List<EffectDefinition>
+      + generateDescription(): String
     }
 
-    class Ability {
-      - displayName: String
-      - description: String
-      - targetType: TargetType
-      - effects: List<Effect>
+    class AttackDefinition
+    class SkillDefinition
+
+    class AbilityDefinition {
+      - activationType: ActivationType
+      - triggers: List<AbilityTriggerDefinition>
+    }
+
+    class EffectDefinition {
+      - type: EffectType
+      - statusEffect: StatusEffectDefinition
+      - targetSelectionRule: TargetSelectionRule
+      - amount: int
+    }
+
+    class EffectContext {
+      - gameState: GameState
+      - source: EffectSource
+      - sourceDefinition: EffectSourceDefinition
+      - targetSelection: TargetSelection
+    }
+
+    enum ActivationType {
+      PASSIVE
+      MANUAL
+      TRIGGERED
     }
   }
 
-  ' Effects
+  ' ============================================================
+  ' Targeting
+  ' ============================================================
 
   together {
-    class Effect {
-      - type: EffectBehavior
-      - target: EffectTarget
-      - value: int
-      - unitTypeIds: List<String>
+    interface Targetable
+
+    class TargetSelection {
+      - targets: List<Targetable>
+    }
+
+    class TargetSelectionRule {
+      - targetSpecification: TargetSpecification
+      - selectionMethod: TargetSelectionMethod
+      - selectionPattern: TargetSelectionPattern
+      - unitTypeIdentifiers: List<String>
+    }
+
+    enum TargetSpecification {
+      SOURCE_PLAYER
+      ENEMY_PLAYER
+      SOURCE_UNIT
+      UNIT
+      UNIT_OF_TYPE
+      ALLY_UNIT
+      ENEMY_UNIT
+    }
+
+    enum TargetSelectionMethod {
+      PLAYER_SELECTED
+      AUTOMATIC
+    }
+
+    enum TargetSelectionPattern {
+      NONE
+      SINGLE_TARGET
+      ALL_MATCHING_TARGETS
+      ALL_OTHER_MATCHING_TARGETS
+    }
+  }
+
+  ' ============================================================
+  ' Effect Execution
+  ' ============================================================
+
+  together {
+    enum EffectType {
+      DAMAGE
+      HEAL
+      DRAW_CARD
+      DISCARD_CARD
+      APPLY_STATUS_EFFECT
     }
 
     interface EffectBehavior {
-      + execute(effect: Effect, context: EffectContext): void
-      + generateDescription(effect: Effect): String
+      + execute(effect: EffectDefinition, context: EffectContext): void
+      + generateDescription(effect: EffectDefinition): String
     }
 
-    class DamageEffect
-    class HealEffect
-    class DrawCardEffect
-    class ApplyBurnEffect
+    class EffectExecutor {
+      - behaviorRegistry: EffectBehaviorRegistry
+      + executeEffects(effects: List<EffectDefinition>, context: EffectContext): void
+      + execute(effect: EffectDefinition, context: EffectContext): void
+    }
+
+    class EffectBehaviorRegistry {
+      - behaviors: Map<EffectType, EffectBehavior>
+      + getBehavior(type: EffectType): EffectBehavior
+    }
+
+    class DamageEffectBehavior
+    class HealEffectBehavior
+    class DrawCardEffectBehavior
+    class DiscardCardEffectBehavior
+    class ApplyStatusEffectBehavior
   }
 
-  ' Targeting
+  ' ============================================================
+  ' Ability Triggers
+  ' ============================================================
 
   together {
-    enum TargetType {
-      SELECTED_TARGET
-      NO_TARGET
+    class AbilityTriggerDefinition {
+      - eventType: GameEventType
+      - conditions: List<TriggerConditionDefinition>
     }
 
-    enum EffectTarget {
-      SELF
-      UNIT
-      ALL_UNITS
-      UNIT_OF_TYPE
-      ALL_UNITS_OF_TYPE
-      ALLY_UNIT
-      ALL_OTHER_ALLY_UNITS
-      ALL_ALLY_UNITS
-      ENEMY_UNIT
-      ALL_ENEMIES
+    interface TriggerConditionDefinition
+
+    class DamagedUnitIsAbilityOwnerCondition
+    class DeadUnitIsAbilityOwnerCondition
+    class DeadUnitIsEnemyCondition
+    class EventSourceIsEnemyCondition
+    class DamageAmountCondition
+
+    enum GameEventType {
+      UNIT_DAMAGED
+      UNIT_DIED
+      CARD_PLAYED
+      CARD_DRAWN
+      TURN_STARTED
+      STATUS_EFFECT_EXPIRED
     }
   }
 
-  class EffectContext {
-    - gameState: GameState
-    - source: UnitInstance
-    - selectedTargets: List<UnitInstance>
-    - sourcePlayer: Player
+  ' ============================================================
+  ' Status Effects
+  ' ============================================================
+
+  together {
+    class StatusEffectDefinition {
+      - id: String
+      - identifier: String
+      - displayName: String
+      - stackingPolicy: StackingPolicy
+      - durationType: DurationType
+      - duration: Integer
+      - durationRefreshRule: DurationRefreshRule
+      - behaviors: List<StatusEffectBehaviorDefinition>
+    }
+
+    class StatusEffectInstance {
+      - id: int
+      - definition: StatusEffectDefinition
+      - stackCount: int
+      - remainingTurns: Integer
+    }
+
+    enum StackingPolicy {
+      STACK_COUNT
+      INDEPENDENT
+    }
+
+    enum DurationType {
+      TURN_COUNT
+      PERMANENT
+    }
+
+    enum DurationRefreshRule {
+      RESET
+      EXTEND
+      KEEP_LONGER
+      NO_CHANGE
+    }
+
+    interface StatusEffectBehaviorDefinition
+
+    class StatModifierDefinition {
+      - stat: StatType
+      - flatAmount: double
+      - multiplier: double
+    }
+
+    class ActionRestrictionDefinition {
+      - actionType: ActionType
+    }
+
+    class MovementRuleModifierDefinition {
+      - movementPattern: MovementPattern
+      - movementDistanceReduction: Integer
+      - canJumpOverOccupiedSpaces: Boolean
+    }
+
+    class StatModifierInstance {
+      - definition: StatModifierDefinition
+      - source: StatusEffectInstance
+    }
+
+    interface StatusEffectHolder {
+      + addStatusEffect(statusEffect: StatusEffectInstance): void
+      + removeStatusEffect(statusEffect: StatusEffectInstance): void
+      + getStatusEffects(): List<StatusEffectInstance>
+    }
+
+    interface Modifiable {
+      + getActiveModifiers(): List<StatModifierInstance>
+    }
+
+    enum StatType {
+      MAX_HEALTH
+      ATTACK_DAMAGE
+      MOVEMENT_DISTANCE
+    }
+
+    enum ActionType {
+      MOVE
+      PLAY_CARD
+      USE_ATTACK
+      USE_SKILL
+      USE_ABILITY
+    }
+  }
+
+  ' ============================================================
+  ' Movement
+  ' ============================================================
+
+  together {
+    enum MovementPattern {
+      BASIC
+      DIAGONAL
+      HORIZONTAL
+      VERTICAL
+      RADIUS
+    }
+
+    class MovementRules {
+      - movementPattern: MovementPattern
+      - maxDistance: int
+      - canJumpOverOccupiedSpaces: boolean
+    }
+
+    class MovementCalculator {
+      + calculateEffectiveMovement(unit: UnitInstance): MovementRules
+      + calculateValidMoves(unit: UnitInstance, board: Board): Set<Position>
+    }
+
+    class StatCalculator {
+      + calculateEffectiveValue(baseValue: double, stat: StatType, target: Modifiable): double
+    }
   }
 }
 
-' Card Inheritance
+' ============================================================
+' Definition Relationships
+' ============================================================
 
-Card <|-- UnitCard
-Card <|-- AttackCard
-Card <|-- SkillCard
+GameDefinition <|.. CardDefinition
+GameDefinition <|.. UnitDefinition
+GameDefinition <|.. EffectSourceDefinition
+GameDefinition <|.. StatusEffectDefinition
 
-' Card Relationships
+CardDefinition <|-- UnitCardDefinition
+CardDefinition <|-- AttackCardDefinition
+CardDefinition <|-- SkillCardDefinition
 
-CardInstance --> Card : instance of
-UnitCard --> Unit : references
-AttackCard --> Attack : references
-SkillCard --> Skill : references
+EffectSourceDefinition <|-- AttackDefinition
+EffectSourceDefinition <|-- SkillDefinition
+EffectSourceDefinition <|-- AbilityDefinition
 
-' Unit Relationships
+EffectSourceDefinition "1" *-- "0..*" EffectDefinition : effects (ordered)
 
-UnitInstance --> Unit : instance of
+' ============================================================
+' Cards and Units
+' ============================================================
 
-Unit "1" o-- "0..*" Attack
-Unit "1" o-- "0..*" Skill
-Unit "1" o-- "0..1" Ability
+DeckList --> "0..30" CardDefinition : definitions
 
-' Effect Relationships
+CardInstance "0..*" --> "1" CardDefinition : instance of
 
-Attack "1" --> "0..*" Effect : effects (ordered)
-Skill "1" --> "0..*" Effect : effects (ordered)
-Ability "1" --> "0..*" Effect : effects (ordered)
+UnitCardDefinition --> UnitDefinition : references
+AttackCardDefinition --> AttackDefinition : references
+SkillCardDefinition --> SkillDefinition : references
 
-Attack --> TargetType
-Skill --> TargetType
-Ability --> TargetType
+UnitInstance "0..*" --> "1" UnitDefinition : instance of
 
-EffectBehavior <|.. DamageEffect
-EffectBehavior <|.. HealEffect
-EffectBehavior <|.. DrawCardEffect
-EffectBehavior <|.. ApplyBurnEffect
+UnitDefinition --> "0..*" AttackDefinition : attacks
+UnitDefinition --> "0..*" SkillDefinition : skills
+UnitDefinition --> "0..1" AbilityDefinition : ability
 
-Effect --> EffectBehavior : uses
-Effect --> EffectTarget
-Effect ..> EffectContext : uses
+' ============================================================
+' Runtime Effect Sources
+' ============================================================
 
-' Effect Context Relationships
+EffectSource <|.. UnitInstance
+EffectSource <|.. Player
 
-EffectContext --> GameState : game state
-EffectContext --> UnitInstance : source
-EffectContext --> Player : source player
-EffectContext --> "0..*" UnitInstance : selected targets
+' ============================================================
+' Targeting
+' ============================================================
+
+Targetable <|.. UnitInstance
+Targetable <|.. Player
+Targetable <|.. Position
+Targetable <|.. CardInstance
+
+TargetSelection --> "0..*" Targetable : selected targets
+
+EffectDefinition "1" *-- "1" TargetSelectionRule : targeting rule
+
+TargetSelectionRule --> TargetSpecification
+TargetSelectionRule --> TargetSelectionMethod
+TargetSelectionRule --> TargetSelectionPattern
+
+' ============================================================
+' Effect Execution
+' ============================================================
+
+EffectDefinition --> EffectType
+
+EffectBehavior <|.. DamageEffectBehavior
+EffectBehavior <|.. HealEffectBehavior
+EffectBehavior <|.. DrawCardEffectBehavior
+EffectBehavior <|.. DiscardCardEffectBehavior
+EffectBehavior <|.. ApplyStatusEffectBehavior
+
+EffectExecutor --> EffectBehaviorRegistry : retrieves behaviors
+EffectBehaviorRegistry ..> EffectBehavior : provides
+EffectExecutor ..> EffectDefinition : executes
+EffectExecutor --> EffectContext
+EffectDefinition ..> EffectContext : uses
+
+EffectContext --> GameState
+EffectContext --> EffectSource : source
+EffectContext --> EffectSourceDefinition : definition
+EffectContext --> "0..1" TargetSelection : targets
+
+EffectDefinition --> "0..1" StatusEffectDefinition : status effect to apply
+ApplyStatusEffectBehavior ..> StatusEffectDefinition : applies
+
+' ============================================================
+' Ability Triggers
+' ============================================================
+
+AbilityDefinition "1" *-- "0..*" AbilityTriggerDefinition : triggers
+AbilityDefinition --> ActivationType
+
+AbilityTriggerDefinition --> GameEventType
+AbilityTriggerDefinition "1" *-- "0..*" TriggerConditionDefinition : conditions
+
+TriggerConditionDefinition <|.. DamagedUnitIsAbilityOwnerCondition
+TriggerConditionDefinition <|.. DeadUnitIsAbilityOwnerCondition
+TriggerConditionDefinition <|.. DeadUnitIsEnemyCondition
+TriggerConditionDefinition <|.. EventSourceIsEnemyCondition
+TriggerConditionDefinition <|.. DamageAmountCondition
+
+' ============================================================
+' Status Effects
+' ============================================================
+
+StatusEffectHolder <|.. CardInstance
+StatusEffectHolder <|.. UnitInstance
+StatusEffectHolder <|.. Player
+
+Modifiable <|.. CardInstance
+Modifiable <|.. UnitInstance
+Modifiable <|.. Player
+
+StatusEffectHolder "1" o-- "0..*" StatusEffectInstance : active effects
+StatusEffectInstance --> StatusEffectDefinition : definition
+
+StatusEffectDefinition --> StackingPolicy
+StatusEffectDefinition --> DurationType
+StatusEffectDefinition --> DurationRefreshRule
+
+StatusEffectDefinition "1" *-- "0..*" StatusEffectBehaviorDefinition : behaviors
+
+StatusEffectBehaviorDefinition <|.. StatModifierDefinition
+StatusEffectBehaviorDefinition <|.. ActionRestrictionDefinition
+StatusEffectBehaviorDefinition <|.. MovementRuleModifierDefinition
+
+StatusEffectInstance "1" *-- "0..*" StatModifierInstance : active stat modifiers
+StatModifierInstance --> "1" StatModifierDefinition : uses
+StatModifierInstance --> "1" StatusEffectInstance : source
+
+StatModifierDefinition --> StatType
+ActionRestrictionDefinition --> ActionType
+
+MovementRuleModifierDefinition --> MovementPattern
+
+' ============================================================
+' Movement and Stat Calculation
+' ============================================================
+
+UnitDefinition *-- "1" MovementRules : base movement rules
+MovementRules --> MovementPattern
+
+MovementCalculator ..> MovementRules : calculates
+MovementCalculator ..> UnitInstance : reads
+MovementCalculator ..> Board : checks
+MovementCalculator ..> StatusEffectHolder : reads active effects
+
+StatCalculator ..> Modifiable : reads modifiers
+StatCalculator ..> StatModifierInstance : calculates
+
+note right of StatusEffectDefinition
+  Duration configuration:
+  - TURN_COUNT requires duration.
+  - PERMANENT has no duration.
+  - DurationRefreshRule is only used for
+    STACK_COUNT + TURN_COUNT.
+  - INDEPENDENT effects create separate instances.
+end note
+
+note right of StatusEffectInstance
+  Runtime behavior:
+  - STACK_COUNT increments stackCount.
+  - INDEPENDENT creates a new instance.
+  - Numerical modifiers can scale with stackCount.
+  - Action restrictions remain active regardless
+    of stackCount.
+  - PERMANENT effects have null remainingTurns.
+end note
+
+note right of MovementRuleModifierDefinition
+  movementDistanceReduction represents the
+  amount subtracted from base maxDistance.
+
+  Multiple reductions are additive.
+  Effective distance cannot be below 0.
+end note
+
+note bottom of EffectExecutor
+  Effects execute through EffectBehavior implementations.
+
+  Events generated by effects are published
+  to GameEventDispatcher for later processing.
+end note
 
 @enduml
