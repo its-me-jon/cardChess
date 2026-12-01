@@ -20,20 +20,23 @@ package "com.cardchess.model.cards" {
   together {
     class DeckList {
       - cards: List<CardDefinition>
-      {static} - MAX_SIZE: int = 30
+      {static} - REQUIRED_SIZE: int = 30
+      + DeckList(cards: List<CardDefinition>)
+      + getCards(): List<CardDefinition>
     }
 
     abstract class CardDefinition {
       - id: String
       - identifier: String
       - displayName: String
-      + createInstance(id: int): CardInstance
+      + createInstance(id: int, owner: Player): CardInstance
     }
 
     class CardInstance {
       - id: int
       - definition: CardDefinition
       - owner: Player
+      + CardInstance(id: int, definition: CardDefinition, owner: Player)
     }
 
     class UnitCardDefinition {
@@ -62,6 +65,7 @@ package "com.cardchess.model.units" {
       - skills: List<SkillDefinition>
       - ability: AbilityDefinition
       - movementRules: MovementRules
+      + getMaxHealth(): int
     }
 
     class UnitInstance {
@@ -70,12 +74,15 @@ package "com.cardchess.model.units" {
       - position: Position
       - owner: Player
       - definition: UnitDefinition
+      + UnitInstance(id: int, owner: Player, definition: UnitDefinition)
       + getPosition(): Position
       + getHealth(): int
       + getOwner(): Player
       + getDefinition(): UnitDefinition
       + getId(): int
       + isAlive(): boolean
+      + moveTo(position: Position): void
+      + removeFromBoard(): void
       + takeDamage(damage: int): void
       + heal(health: int): void
     }
@@ -93,15 +100,15 @@ package "com.cardchess.model.effects" {
       - identifier: String
       - displayName: String
       - effects: List<EffectDefinition>
-      + generateDescription(): String
+      + {abstract} generateDescription(): String
     }
 
-    class AttackDefinition {
+    abstract class AttackDefinition {
       - maxRange: int
       - requiresLineOfSight: boolean
     }
 
-    class SkillDefinition {
+    abstract class SkillDefinition {
       - maxRange: int
       - requiresLineOfSight: boolean
     }
@@ -198,7 +205,7 @@ package "com.cardchess.model.effects" {
 
 package "com.cardchess.model.abilities" {
   together {
-    class AbilityDefinition {
+    abstract class AbilityDefinition {
       - activationType: ActivationType
       - triggers: List<AbilityTriggerDefinition>
     }
@@ -352,6 +359,21 @@ package "com.cardchess.model.status" {
     + calculateEffectiveValue(baseValue: double, stat: StatType, target: Modifiable): double
   }
 }
+
+note right of DeckList
+  Contains exactly 30 card definitions.
+  getCards() does not expose the mutable internal collection.
+end note
+
+note right of UnitInstance
+  Starts off-board with position null.
+  moveTo requires a non-null Position; removeFromBoard clears it.
+  Health initializes to definition.getMaxHealth().
+end note
+
+note right of EffectSourceDefinition
+  generateDescription() remains abstract until its behavior is designed.
+end note
 
 ' ============================================================
 ' Definition Relationships

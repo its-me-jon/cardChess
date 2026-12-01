@@ -10,12 +10,14 @@ if (Game data loaded successfully?) then (Yes)
 
   :Collect 2-4 PlayerAgents;
   :Require exactly one UnitDefinition marked isPlayerUnit;
-  :Create a 9x9 board and one Player per PlayerAgent;
-  :Randomly assign board sides and starting player;
+  :Create a 9x9 board;
+  :Randomly assign board sides (opposite for two players; distinct for three; all four for four players) and independently select the starting player;
+  :Generate each 30-card DeckList with replacement, ensuring at least one UnitCard and uniformly selecting the remaining cards;
+  :Create one Player per PlayerAgent with its assigned side, Player Unit, and DeckList;
+  :Create owned CardInstances from each DeckList and load each draw pile;
   :Place each Player Unit in the middle of its second rank;
-  :Generate each 30-card deck with replacement, ensuring at least one UnitCard and uniformly selecting the remaining cards;
   :Deal five opening cards to each player;
-  :Assemble GameState from GameData and initialized players;
+  :Assemble GameState(board, players, startingPlayer);
 
   if (Game initialized successfully?) then (Yes)
 
