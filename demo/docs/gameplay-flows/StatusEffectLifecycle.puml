@@ -20,13 +20,13 @@ title Status Effect Application
 
 autonumber
 
-participant EffectExecutor
-participant ApplyStatusEffectBehavior
-participant StatusEffectManager
-participant StatusEffectHolder
-participant StatusEffectDefinition
-participant StatusEffectInstance
-participant GameEventDispatcher
+participant "com.cardchess.model.effects.EffectExecutor" as EffectExecutor
+participant "com.cardchess.model.effects.ApplyStatusEffectBehavior" as ApplyStatusEffectBehavior
+participant "com.cardchess.model.status.StatusEffectManager" as StatusEffectManager
+participant "com.cardchess.model.status.StatusEffectHolder" as StatusEffectHolder
+participant "com.cardchess.model.status.StatusEffectDefinition" as StatusEffectDefinition
+participant "com.cardchess.model.status.StatusEffectInstance" as StatusEffectInstance
+participant "com.cardchess.model.events.GameEventDispatcher" as GameEventDispatcher
 
 EffectExecutor -> ApplyStatusEffectBehavior : execute(effect, context)
 
@@ -97,17 +97,17 @@ title Status Effect Modifier Application
 
 autonumber
 
-participant GameController
-participant StatCalculator
-participant MovementCalculator
-participant ActionValidator
-participant Modifiable
-participant StatusEffectHolder
-participant StatusEffectInstance
-participant StatModifierInstance
-participant StatModifierDefinition
-participant ActionRestrictionDefinition
-participant MovementRuleModifierDefinition
+participant "com.cardchess.controller.GameController" as GameController
+participant "com.cardchess.model.status.StatCalculator" as StatCalculator
+participant "com.cardchess.model.movement.MovementCalculator" as MovementCalculator
+participant "com.cardchess.model.actions.ActionValidator" as ActionValidator
+participant "com.cardchess.model.status.Modifiable" as Modifiable
+participant "com.cardchess.model.status.StatusEffectHolder" as StatusEffectHolder
+participant "com.cardchess.model.status.StatusEffectInstance" as StatusEffectInstance
+participant "com.cardchess.model.status.StatModifierInstance" as StatModifierInstance
+participant "com.cardchess.model.status.StatModifierDefinition" as StatModifierDefinition
+participant "com.cardchess.model.status.ActionRestrictionDefinition" as ActionRestrictionDefinition
+participant "com.cardchess.model.status.MovementRuleModifierDefinition" as MovementRuleModifierDefinition
 
 ' ============================================================
 ' Numerical Stat Calculation
@@ -227,15 +227,15 @@ title Status Effect Duration and Expiration
 
 autonumber
 
-participant GameController
-participant StatusEffectManager
-participant GameState
-participant StatusEffectHolder
-participant StatusEffectInstance
-participant StatusEffectDefinition
-participant GameEventDispatcher
-participant AbilityTriggerResolver
-participant EffectExecutor
+participant "com.cardchess.controller.GameController" as GameController
+participant "com.cardchess.model.status.StatusEffectManager" as StatusEffectManager
+participant "com.cardchess.model.GameState" as GameState
+participant "com.cardchess.model.status.StatusEffectHolder" as StatusEffectHolder
+participant "com.cardchess.model.status.StatusEffectInstance" as StatusEffectInstance
+participant "com.cardchess.model.status.StatusEffectDefinition" as StatusEffectDefinition
+participant "com.cardchess.model.events.GameEventDispatcher" as GameEventDispatcher
+participant "com.cardchess.model.abilities.AbilityTriggerResolver" as AbilityTriggerResolver
+participant "com.cardchess.model.effects.EffectExecutor" as EffectExecutor
 
 ' ============================================================
 ' Update Durations
@@ -243,8 +243,13 @@ participant EffectExecutor
 
 GameController -> StatusEffectManager : updateDurations(gameState)
 
-StatusEffectManager -> GameState : retrieve active players and units
-GameState --> StatusEffectManager : active status effect holders
+StatusEffectManager -> GameState : retrieve status-effect holders eligible for duration updates
+GameState --> StatusEffectManager : eligible status effect holders
+
+note over StatusEffectManager
+    Whether cards in hands, draw piles, or discard piles
+    are eligible holders remains unresolved.
+end note
 
 loop For each status effect holder
 

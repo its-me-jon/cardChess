@@ -57,8 +57,6 @@ package "com.cardchess.view" {
   ' ============================================================
 
   interface StartupView {
-    + requestDataUpdate(): CompletableFuture<Boolean>
-    + showUpdateError(errors: List<String>): void
     + showStartupError(error: String): void
     + showStartupComplete(): void
   }
@@ -68,10 +66,25 @@ package "com.cardchess.controller" {
 
   class GameStartupCoordinator {
     + initializeGame(gameData: GameData, playerAgents: List<PlayerAgent>): GameState
-    - checkForDataUpdates(): CompletableFuture<Boolean>
-    - handleUpdateDecision(): CompletableFuture<Boolean>
-    - updateGameData(): CompletableFuture<Void>
   }
+}
+
+package "com.cardchess.model" {
+  class Player
+  class Board
+  class GameState
+}
+
+package "com.cardchess.model.cards" {
+  class CardInstance
+}
+
+package "com.cardchess.model.agents" {
+  interface PlayerAgent
+}
+
+package "com.cardchess.data" {
+  class GameData
 }
 
 ' ============================================================
@@ -141,8 +154,6 @@ end note
 note bottom of StartupView
   Startup interface responsibilities:
 
-  - Request permission for data updates.
-  - Display update errors.
   - Display startup errors.
   - Indicate successful initialization.
 end note

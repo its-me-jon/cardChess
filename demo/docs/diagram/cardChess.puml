@@ -11,14 +11,27 @@ hide empty members
 ' Application Entry Points
 ' ============================================================
 
-class Main {
-  + main(args: String[]): void
-}
+package "com.cardchess" {
+  class Main {
+    + main(args: String[]): void
+  }
 
-class GameDataManagementTool {
-  + main(args: String[]): void
-  - displayMenu(): void
-  - handleSelection(selection: int): void
+  class GameDataManagementTool {
+    + main(args: String[]): void
+    - displayMenu(): void
+    - handleSelection(selection: int): void
+  }
+
+  note right of GameDataManagementTool
+    Development-time tool for the six-workbook dataset:
+    - Validate all workbooks and cross-workbook references.
+    - Convert the complete dataset to a staging directory.
+    - Validate the generated JSON.
+    - Publish only after every validation succeeds.
+    - Keep the existing published dataset on failure.
+
+    Normal game startup does not invoke this tool.
+  end note
 }
 
 ' ============================================================
@@ -68,8 +81,6 @@ package "com.cardchess.view" {
   ' Startup
 
   interface StartupView {
-    + requestDataUpdate(): CompletableFuture<Boolean>
-    + showUpdateError(errors: List<String>): void
     + showStartupError(error: String): void
     + showStartupComplete(): void
   }
@@ -100,9 +111,6 @@ package "com.cardchess.controller" {
 
   class GameStartupCoordinator {
     + initializeGame(gameData: GameData, playerAgents: List<PlayerAgent>): GameState
-    - checkForDataUpdates(): CompletableFuture<Boolean>
-    - handleUpdateDecision(): CompletableFuture<Boolean>
-    - updateGameData(): CompletableFuture<Void>
   }
 }
 
@@ -170,8 +178,9 @@ package "com.cardchess.model" {
       - column: int
     }
   }
+}
 
-  ' Actions and Validation
+package "com.cardchess.model.actions" {
 
   class ActionValidator {
     + validate(action: GameAction, player: Player, gameState: GameState): ActionValidationResult
@@ -218,8 +227,9 @@ package "com.cardchess.model" {
       + EndTurnAction()
     }
   }
+}
 
-  ' Player Agents
+package "com.cardchess.model.agents" {
 
   together {
     interface PlayerAgent {
@@ -235,8 +245,9 @@ package "com.cardchess.model" {
 
     class CPUPlayerAgent
   }
+}
 
-  ' Cards and Decks
+package "com.cardchess.model.cards" {
 
   together {
     class DeckList {
@@ -269,8 +280,9 @@ package "com.cardchess.model" {
       - skill: SkillDefinition
     }
   }
+}
 
-  ' Units
+package "com.cardchess.model.units" {
 
   together {
     class UnitDefinition {
@@ -301,8 +313,9 @@ package "com.cardchess.model" {
       + heal(health: int): void
     }
   }
+}
 
-  ' Effect Sources and Definitions
+package "com.cardchess.model.effects" {
 
   together {
     interface EffectSource {
@@ -327,11 +340,6 @@ package "com.cardchess.model" {
       - requiresLineOfSight: boolean
     }
 
-    class AbilityDefinition {
-      - activationType: ActivationType
-      - triggers: List<AbilityTriggerDefinition>
-    }
-
     class EffectDefinition {
       - type: EffectType
       - statusEffect: StatusEffectDefinition
@@ -346,14 +354,10 @@ package "com.cardchess.model" {
       - targetSelection: TargetSelection
     }
 
-    enum ActivationType {
-      PASSIVE
-      MANUAL
-      TRIGGERED
-    }
   }
+}
 
-  ' Game Events and Ability Triggers
+package "com.cardchess.model.events" {
 
   together {
     interface GameEvent {
@@ -400,6 +404,34 @@ package "com.cardchess.model" {
       STATUS_EFFECT_EXPIRED
     }
 
+    class GameEventDispatcher {
+      - listeners: List<GameEventListener>
+      - eventQueue: Queue<GameEvent>
+      - processing: boolean
+      + publish(event: GameEvent): void
+      + subscribe(listener: GameEventListener): void
+      + processQueue(): void
+    }
+
+    interface GameEventListener {
+      + onEvent(event: GameEvent): void
+    }
+  }
+}
+
+package "com.cardchess.model.abilities" {
+  together {
+    class AbilityDefinition {
+      - activationType: ActivationType
+      - triggers: List<AbilityTriggerDefinition>
+    }
+
+    enum ActivationType {
+      PASSIVE
+      MANUAL
+      TRIGGERED
+    }
+
     class AbilityTriggerDefinition {
       - eventType: GameEventType
       - conditions: List<TriggerConditionDefinition>
@@ -419,23 +451,10 @@ package "com.cardchess.model" {
       - evaluateConditions(trigger: AbilityTriggerDefinition, event: GameEvent): boolean
       - activateAbility(owner: EffectSource, ability: AbilityDefinition, event: GameEvent): void
     }
-
-    class GameEventDispatcher {
-      - listeners: List<GameEventListener>
-      - eventQueue: Queue<GameEvent>
-      - processing: boolean
-      + publish(event: GameEvent): void
-      + subscribe(listener: GameEventListener): void
-      + processQueue(): void
-    }
-
-    interface GameEventListener {
-      + onEvent(event: GameEvent): void
-    }
   }
+}
 
-  ' Targeting
-
+package "com.cardchess.model.targeting" {
   together {
     interface Targetable
 
@@ -472,8 +491,9 @@ package "com.cardchess.model" {
       ALL_OTHER_MATCHING_TARGETS
     }
   }
+}
 
-  ' Effect Execution
+package "com.cardchess.model.effects" {
 
   together {
     enum EffectType {
@@ -506,8 +526,9 @@ package "com.cardchess.model" {
     class DiscardCardEffectBehavior
     class ApplyStatusEffectBehavior
   }
+}
 
-  ' Status Effects
+package "com.cardchess.model.status" {
 
   together {
     class StatusEffectDefinition {
@@ -589,17 +610,20 @@ package "com.cardchess.model" {
       MOVEMENT_DISTANCE
     }
 
-    enum ActionType {
-      MOVE
-      PLAY_CARD
-      USE_ATTACK
-      USE_SKILL
-      USE_ABILITY
-    }
   }
+}
 
-  ' Movement
+package "com.cardchess.model.actions" {
+  enum ActionType {
+    MOVE
+    PLAY_CARD
+    USE_ATTACK
+    USE_SKILL
+    USE_ABILITY
+  }
+}
 
+package "com.cardchess.model.movement" {
   together {
     enum MovementPattern {
       BASIC
@@ -619,14 +643,16 @@ package "com.cardchess.model" {
       + calculateEffectiveMovement(unit: UnitInstance): MovementRules
       + calculateValidMoves(unit: UnitInstance, board: Board): Set<Position>
     }
-
-    class StatCalculator {
-      + calculateEffectiveValue(baseValue: double, stat: StatType, target: Modifiable): double
-    }
   }
+}
 
-  ' Shared Definition Contract
+package "com.cardchess.model.status" {
+  class StatCalculator {
+    + calculateEffectiveValue(baseValue: double, stat: StatType, target: Modifiable): double
+  }
+}
 
+package "com.cardchess.model" {
   interface GameDefinition {
     + getId(): String
     + getIdentifier(): String
@@ -661,17 +687,29 @@ package "com.cardchess.data" {
   }
 
   class GameDataUpdateChecker {
-    + checkForUpdates(): boolean
-    - calculateWorkbookHash(file: File): String
+    + checkForChanges(workbookDirectory: Path): boolean
+    - calculateDatasetHash(workbookDirectory: Path): String
   }
 
+  note right of GameDataUpdateChecker
+    Dataset change detection is used only by
+    GameDataManagementTool during development.
+    Normal game startup does not invoke this checker.
+  end note
+
   class ExcelGameDataConverter {
-    + convert(excelFile: File, outputDirectory: File): GameDataConversionResult
-    - readWorkbook(file: File): Workbook
-    - writeJsonFiles(): void
+    + convert(workbookDirectory: Path, outputDirectory: Path): GameDataConversionResult
+    - readWorkbooks(workbookDirectory: Path): Map<String, Workbook>
+    - writeJsonFiles(stagingDirectory: Path): void
   }
 
   note right of ExcelGameDataConverter
+    Development-time conversion only:
+    - Reads the six workbooks as one dataset.
+    - Writes generated JSON to a staging directory under
+      src/main/resources/game-data/.
+    - Does not replace the published dataset.
+
     Collection ordering:
     - Worksheet row order determines collection order.
     - Rows are processed from top to bottom.
@@ -680,8 +718,8 @@ package "com.cardchess.data" {
   end note
 
   class GameDataValidator {
-    + validateWorkbook(): GameDataValidationResult
-    + validateJson(): GameDataValidationResult
+    + validateWorkbooks(workbookDirectory: Path): GameDataValidationResult
+    + validateJson(jsonDirectory: Path): GameDataValidationResult
   }
 
   class GameDataLoader {
@@ -695,10 +733,35 @@ package "com.cardchess.data" {
     - createDefinitionRegistry<T extends GameDefinition>(definitions: List<T>): GameDefinitionRegistry<T>
   }
 
+  note right of GameDataLoader
+    Normal gameplay loads the already-generated
+    JSON resources. It does not read workbooks,
+    convert data, or modify resources.
+  end note
+
   class GameDataVersionInfo {
-    - excelHash: String
-    - lastUpdated: LocalDateTime
+    - datasetId: String
+    - schemaVersion: String
+    - converterVersion: String
+    - workbooks: Map<String, String>
+    - datasetHash: String
+    - generatedAt: LocalDateTime
   }
+
+  note right of GameDataVersionInfo
+    Manifest fields:
+    - datasetId
+    - schemaVersion
+    - converterVersion
+    - workbooks: filename to SHA-256 hash
+    - datasetHash
+
+    Compute datasetHash as a deterministic SHA-256 over
+    schemaVersion, converterVersion, and the sorted
+    workbook filenames with their SHA-256 hashes.
+    generatedAt is optional diagnostic metadata and
+    is excluded from the deterministic datasetHash.
+  end note
 
   class GameDataValidationResult {
     - valid: boolean
@@ -724,7 +787,7 @@ package "com.cardchess.data" {
 
   class ExcelWorkbookSetup {
     + ensureWorkbookStructure(): WorkbookSetupResult
-    - findWorkbook(): File
+    - findWorkbooks(workbookDirectory: Path): Map<String, File>
     - checkRequiredSheets(workbook: Workbook): void
     - createMissingSheets(workbook: Workbook): void
     - checkRequiredHeaders(workbook: Workbook): void
@@ -742,7 +805,7 @@ package "com.cardchess.data" {
   }
 
   class GameDataSchema {
-    - sheets: List<SheetSchema>
+    - workbooks: Map<String, List<SheetSchema>>
   }
 
   class SheetSchema {
@@ -766,13 +829,23 @@ package "com.cardchess.data" {
   }
 
   note right of GameDataSchema
+    The schema describes all six workbooks as one dataset.
+
     Required gameplay columns:
-    - UnitDefinitions.isPlayerUnit: BOOLEAN.
+    - Definitions.xlsx / Units.isPlayerUnit: BOOLEAN.
       Exactly one loaded UnitDefinition is true.
     - Attacks.maxRange: INTEGER.
     - Attacks.requiresLineOfSight: BOOLEAN.
     - Skills.maxRange: INTEGER.
     - Skills.requiresLineOfSight: BOOLEAN.
+
+    Unit-to-attack and unit-to-skill relationships come
+    only from identifier lists in Definitions.xlsx / Units.
+    Relationships.xlsx / UnitAttacks and UnitSkills are not
+    used as relationship sources.
+
+    Validate cross-workbook references and report missing
+    definitions or behaviors; do not generate substitutes.
   end note
 }
 
@@ -780,17 +853,13 @@ package "com.cardchess.data" {
 ' Relationships: Application and Startup
 ' ============================================================
 
-' Startup workflow
-
 GameDataUpdateChecker --> GameDataVersionInfo : checks stored version
-GameStartupCoordinator ..> GameDataUpdateChecker : checks for updates
-GameStartupCoordinator ..> GameDataValidator : validates data
-GameStartupCoordinator ..> ExcelGameDataConverter : requests conversion
 GameStartupCoordinator ..> GameData : initializes from
 GameStartupCoordinator ..> GameState : creates
 GameStartupCoordinator ..> PlayerAgent : initializes players
 ExcelGameDataConverter ..> GameDataConversionResult : returns
 GameDataLoader ..> GameData : creates
+GameDataLoader ..> GameDataVersionInfo : reads resource manifest
 Main ..> GameDataLoader : loads game data
 Main ..> GameStartupCoordinator : starts game
 
@@ -799,6 +868,7 @@ Main ..> GameStartupCoordinator : starts game
 GameDataManagementTool ..> ExcelWorkbookSetup : runs
 GameDataManagementTool ..> GameDataValidator : runs
 GameDataManagementTool ..> ExcelGameDataConverter : runs
+GameDataManagementTool ..> GameDataUpdateChecker : identifies dataset changes
 ExcelWorkbookSetup ..> WorkbookSetupResult : returns
 
 ' ============================================================

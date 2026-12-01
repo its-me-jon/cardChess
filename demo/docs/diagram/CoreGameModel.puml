@@ -78,6 +78,19 @@ package "com.cardchess.model" {
   }
 }
 
+package "com.cardchess.model.cards" {
+  class DeckList
+  class CardInstance
+}
+
+package "com.cardchess.model.units" {
+  class UnitInstance
+}
+
+package "com.cardchess.model.agents" {
+  interface PlayerAgent
+}
+
 ' ============================================================
 ' Relationships
 ' ============================================================

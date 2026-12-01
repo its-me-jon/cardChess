@@ -32,12 +32,7 @@ package "com.cardchess.controller" {
   }
 }
 
-package "com.cardchess.model" {
-
-  ' ============================================================
-  ' Actions
-  ' ============================================================
-
+package "com.cardchess.model.actions" {
   together {
     interface GameAction
 
@@ -88,11 +83,9 @@ package "com.cardchess.model" {
       - errors: List<String>
     }
   }
+}
 
-  ' ============================================================
-  ' Player Agents
-  ' ============================================================
-
+package "com.cardchess.model.agents" {
   together {
     interface PlayerAgent {
       + chooseAction(gameState: GameState, player: Player): CompletableFuture<GameAction>
@@ -107,11 +100,9 @@ package "com.cardchess.model" {
 
     class CPUPlayerAgent
   }
+}
 
-  ' ============================================================
-  ' Game Events
-  ' ============================================================
-
+package "com.cardchess.model.events" {
   together {
     interface GameEvent {
       + getType(): GameEventType
@@ -158,10 +149,6 @@ package "com.cardchess.model" {
     }
   }
 
-  ' ============================================================
-  ' Event Processing
-  ' ============================================================
-
   together {
     interface GameEventListener {
       + onEvent(event: GameEvent): void
@@ -175,7 +162,11 @@ package "com.cardchess.model" {
       + subscribe(listener: GameEventListener): void
       + processQueue(): void
     }
+  }
+}
 
+package "com.cardchess.model.abilities" {
+  together {
     class AbilityTriggerResolver {
       + onEvent(event: GameEvent): void
       - findMatchingTriggers(event: GameEvent): List<AbilityTriggerDefinition>
@@ -183,16 +174,16 @@ package "com.cardchess.model" {
       - activateAbility(owner: EffectSource, ability: AbilityDefinition, event: GameEvent): void
     }
   }
+}
 
-  ' ============================================================
-  ' Supporting Systems
-  ' ============================================================
-
+package "com.cardchess.model.effects" {
   class EffectExecutor {
     + executeEffects(effects: List<EffectDefinition>, context: EffectContext): void
     + execute(effect: EffectDefinition, context: EffectContext): void
   }
+}
 
+package "com.cardchess.model.status" {
   class StatusEffectManager {
     + updateDurations(gameState: GameState): void
     + applyStatusEffect(holder: StatusEffectHolder, definition: StatusEffectDefinition, id: int): void

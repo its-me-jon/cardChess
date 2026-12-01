@@ -9,21 +9,14 @@ skinparam packageStyle rectangle
 hide empty members
 
 package "com.cardchess.model" {
-
-  ' ============================================================
-  ' Shared Definition Contract
-  ' ============================================================
-
   interface GameDefinition {
     + getId(): String
     + getIdentifier(): String
     + getDisplayName(): String
   }
+}
 
-  ' ============================================================
-  ' Cards and Decks
-  ' ============================================================
-
+package "com.cardchess.model.cards" {
   together {
     class DeckList {
       - cards: List<CardDefinition>
@@ -55,11 +48,9 @@ package "com.cardchess.model" {
       - skill: SkillDefinition
     }
   }
+}
 
-  ' ============================================================
-  ' Units
-  ' ============================================================
-
+package "com.cardchess.model.units" {
   together {
     class UnitDefinition {
       - id: String
@@ -89,11 +80,9 @@ package "com.cardchess.model" {
       + heal(health: int): void
     }
   }
+}
 
-  ' ============================================================
-  ' Effect Sources and Definitions
-  ' ============================================================
-
+package "com.cardchess.model.effects" {
   together {
     interface EffectSource {
       + getSourcePlayer(): Player
@@ -117,11 +106,6 @@ package "com.cardchess.model" {
       - requiresLineOfSight: boolean
     }
 
-    class AbilityDefinition {
-      - activationType: ActivationType
-      - triggers: List<AbilityTriggerDefinition>
-    }
-
     class EffectDefinition {
       - type: EffectType
       - statusEffect: StatusEffectDefinition
@@ -136,17 +120,10 @@ package "com.cardchess.model" {
       - targetSelection: TargetSelection
     }
 
-    enum ActivationType {
-      PASSIVE
-      MANUAL
-      TRIGGERED
-    }
   }
+}
 
-  ' ============================================================
-  ' Targeting
-  ' ============================================================
-
+package "com.cardchess.model.targeting" {
   together {
     interface Targetable
 
@@ -183,11 +160,9 @@ package "com.cardchess.model" {
       ALL_OTHER_MATCHING_TARGETS
     }
   }
+}
 
-  ' ============================================================
-  ' Effect Execution
-  ' ============================================================
-
+package "com.cardchess.model.effects" {
   together {
     enum EffectType {
       DAMAGE
@@ -219,14 +194,23 @@ package "com.cardchess.model" {
     class DiscardCardEffectBehavior
     class ApplyStatusEffectBehavior
   }
+}
 
-  ' ============================================================
-  ' Ability Triggers
-  ' ============================================================
-
+package "com.cardchess.model.abilities" {
   together {
+    class AbilityDefinition {
+      - activationType: ActivationType
+      - triggers: List<AbilityTriggerDefinition>
+    }
+
+    enum ActivationType {
+      PASSIVE
+      MANUAL
+      TRIGGERED
+    }
+
     class AbilityTriggerDefinition {
-      - eventType: GameEventType
+      - eventType: com.cardchess.model.events.GameEventType
       - conditions: List<TriggerConditionDefinition>
     }
 
@@ -237,21 +221,21 @@ package "com.cardchess.model" {
     class DeadUnitIsEnemyCondition
     class EventSourceIsEnemyCondition
     class DamageAmountCondition
-
-    enum GameEventType {
-      UNIT_DAMAGED
-      UNIT_DIED
-      CARD_PLAYED
-      CARD_DRAWN
-      TURN_STARTED
-      STATUS_EFFECT_EXPIRED
-    }
   }
+}
 
-  ' ============================================================
-  ' Status Effects
-  ' ============================================================
+package "com.cardchess.model.events" {
+  enum GameEventType {
+    UNIT_DAMAGED
+    UNIT_DIED
+    CARD_PLAYED
+    CARD_DRAWN
+    TURN_STARTED
+    STATUS_EFFECT_EXPIRED
+  }
+}
 
+package "com.cardchess.model.status" {
   together {
     class StatusEffectDefinition {
       - id: String
@@ -327,19 +311,20 @@ package "com.cardchess.model" {
       MOVEMENT_DISTANCE
     }
 
-    enum ActionType {
-      MOVE
-      PLAY_CARD
-      USE_ATTACK
-      USE_SKILL
-      USE_ABILITY
-    }
   }
+}
 
-  ' ============================================================
-  ' Movement
-  ' ============================================================
+package "com.cardchess.model.actions" {
+  enum ActionType {
+    MOVE
+    PLAY_CARD
+    USE_ATTACK
+    USE_SKILL
+    USE_ABILITY
+  }
+}
 
+package "com.cardchess.model.movement" {
   together {
     enum MovementPattern {
       BASIC
@@ -359,10 +344,12 @@ package "com.cardchess.model" {
       + calculateEffectiveMovement(unit: UnitInstance): MovementRules
       + calculateValidMoves(unit: UnitInstance, board: Board): Set<Position>
     }
+  }
+}
 
-    class StatCalculator {
-      + calculateEffectiveValue(baseValue: double, stat: StatType, target: Modifiable): double
-    }
+package "com.cardchess.model.status" {
+  class StatCalculator {
+    + calculateEffectiveValue(baseValue: double, stat: StatType, target: Modifiable): double
   }
 }
 

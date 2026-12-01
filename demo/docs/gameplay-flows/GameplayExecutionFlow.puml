@@ -19,15 +19,15 @@ title Action Execution
 
 autonumber
 
-actor Player
-participant GameController
-participant ActionValidator
-participant EffectExecutor
-participant EffectBehaviorRegistry
-participant GameEventDispatcher
-participant AbilityTriggerResolver
-participant StatusEffectManager
-participant GameState
+actor "com.cardchess.model.Player" as Player
+participant "com.cardchess.controller.GameController" as GameController
+participant "com.cardchess.model.actions.ActionValidator" as ActionValidator
+participant "com.cardchess.model.effects.EffectExecutor" as EffectExecutor
+participant "com.cardchess.model.effects.EffectBehaviorRegistry" as EffectBehaviorRegistry
+participant "com.cardchess.model.events.GameEventDispatcher" as GameEventDispatcher
+participant "com.cardchess.model.abilities.AbilityTriggerResolver" as AbilityTriggerResolver
+participant "com.cardchess.model.status.StatusEffectManager" as StatusEffectManager
+participant "com.cardchess.model.GameState" as GameState
 
 Player -> GameController : submitAction(player, action)
 
@@ -166,13 +166,13 @@ title Turn Transition
 
 autonumber
 
-participant GameController
-participant GameState
-participant StatusEffectManager
-participant Player
-participant GameEventDispatcher
-participant AbilityTriggerResolver
-participant EffectExecutor
+participant "com.cardchess.controller.GameController" as GameController
+participant "com.cardchess.model.GameState" as GameState
+participant "com.cardchess.model.status.StatusEffectManager" as StatusEffectManager
+participant "com.cardchess.model.Player" as Player
+participant "com.cardchess.model.events.GameEventDispatcher" as GameEventDispatcher
+participant "com.cardchess.model.abilities.AbilityTriggerResolver" as AbilityTriggerResolver
+participant "com.cardchess.model.effects.EffectExecutor" as EffectExecutor
 
 ' ============================================================
 ' End Current Turn
