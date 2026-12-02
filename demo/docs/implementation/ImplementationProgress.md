@@ -17,16 +17,19 @@
 - [x] Feature F01 action validation, limited to EndTurnAction eligibility;
   test and implementation commits were merged to main in PR #3
   (merge commit `649c843`)
+- [x] Feature F16 Event Dispatching generic event, listener, and FIFO
+  dispatcher core implemented and merged to main in PR #4
+  (merge commit `60e7110`)
 
 ## In Progress
-- F16 Event Dispatching generic core is implemented and locally verified;
-  awaiting approval for the implementation commit.
+- No feature implementation is currently in progress.
 
 ## Not Started
 - [ ] Remaining gameplay definitions and runtime behavior
 - [ ] Player and card gameplay transitions
 - [ ] Targeting
-- [ ] Concrete event payloads and their producer integrations
+- [ ] Concrete event payloads, event producers, controller integration, and
+  trigger resolution
 - [ ] Effect execution
 - [ ] Status effects
 - [ ] Triggered abilities
@@ -67,16 +70,17 @@
   `ActionValidatorTest` passed 5/5 tests and `mvn test` passed all 46 tests.
   `git diff --check` also passed. The test commit is `6b6d3aa`, the
   implementation commit is `e96dc6a`, and PR #3 was merged at `649c843`.
-- The F16 generic event-dispatch core passes its focused tests (10/10) and the
-  full `mvn test` suite (56/56); `git diff --check` passed. The test-only
-  commit is `5403e8a`; the implementation commit is awaiting approval.
+- The F16 generic event, listener, and FIFO dispatcher core is complete and
+  merged to `main`. Focused tests passed 10/10 and the full `mvn test` suite
+  passed 56/56; `git diff --check` passed. The test-only commit is `5403e8a`,
+  the implementation commit is `6352c7c`, and the merge commit is `60e7110`.
 
 ### Outstanding
 
 - Stage 1 establishes the core model and structural references only. Combat,
   card-play transitions, status/effect execution, targeting, concrete event
-  payloads and producer integration, turn advancement, startup orchestration,
-  and UI integration remain unimplemented.
+  payloads, event producers, controller integration, trigger resolution, turn
+  advancement, startup orchestration, and UI integration remain unimplemented.
 - The workflow has not been executed by GitHub Actions; only its configuration
   and local Maven behavior have been reviewed.
 
