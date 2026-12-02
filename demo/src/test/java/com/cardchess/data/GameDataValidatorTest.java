@@ -108,7 +108,7 @@ class GameDataValidatorTest {
             });
         }
 
-        GameDataValidationResult result = new GameDataValidator().validateWorkbooks(dataset);
+        GameDataValidationResult result = new GameDataValidator().validateStructure(dataset);
 
         assertTrue(result.isValid(), () -> String.join(System.lineSeparator(), result.getErrors()));
     }

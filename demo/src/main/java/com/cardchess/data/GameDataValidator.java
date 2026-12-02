@@ -14,9 +14,18 @@ import org.apache.poi.ooxml.POIXMLException;
 
 public final class GameDataValidator {
     private final ExcelWorkbookHeaderReader headerReader = new ExcelWorkbookHeaderReader();
+    private final GameDataSemanticValidator semanticValidator = new GameDataSemanticValidator();
 
     public GameDataValidationResult validateWorkbooks(Path workbookDirectory) {
         Objects.requireNonNull(workbookDirectory, "workbookDirectory");
+        GameDataValidationResult structureResult = validateStructure(workbookDirectory);
+        if (!structureResult.isValid()) {
+            return structureResult;
+        }
+        return semanticValidator.validate(workbookDirectory);
+    }
+
+    GameDataValidationResult validateStructure(Path workbookDirectory) {
         List<String> errors = new ArrayList<>();
 
         for (GameDataSchema.WorkbookSchema workbookSchema : GameDataSchema.WORKBOOKS) {
