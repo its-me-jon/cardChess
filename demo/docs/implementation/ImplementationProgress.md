@@ -19,13 +19,14 @@
   (merge commit `649c843`)
 
 ## In Progress
-- No feature implementation is currently in progress.
+- F16 Event Dispatching generic core is implemented and locally verified;
+  awaiting approval for the implementation commit.
 
 ## Not Started
 - [ ] Remaining gameplay definitions and runtime behavior
 - [ ] Player and card gameplay transitions
 - [ ] Targeting
-- [ ] Event system
+- [ ] Concrete event payloads and their producer integrations
 - [ ] Effect execution
 - [ ] Status effects
 - [ ] Triggered abilities
@@ -66,13 +67,16 @@
   `ActionValidatorTest` passed 5/5 tests and `mvn test` passed all 46 tests.
   `git diff --check` also passed. The test commit is `6b6d3aa`, the
   implementation commit is `e96dc6a`, and PR #3 was merged at `649c843`.
+- The F16 generic event-dispatch core passes its focused tests (10/10) and the
+  full `mvn test` suite (56/56); `git diff --check` passed. The test-only
+  commit is `5403e8a`; the implementation commit is awaiting approval.
 
 ### Outstanding
 
 - Stage 1 establishes the core model and structural references only. Combat,
-  card-play transitions, status/effect execution, targeting, event dispatch,
-  turn advancement, startup orchestration, and UI integration remain
-  unimplemented.
+  card-play transitions, status/effect execution, targeting, concrete event
+  payloads and producer integration, turn advancement, startup orchestration,
+  and UI integration remain unimplemented.
 - The workflow has not been executed by GitHub Actions; only its configuration
   and local Maven behavior have been reviewed.
 

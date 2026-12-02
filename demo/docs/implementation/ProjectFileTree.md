@@ -22,7 +22,9 @@ Implemented source files are under `src/main/java/com/cardchess/model/`:
   `DeckList`, `SkillCardDefinition`, and `UnitCardDefinition`.
 - `effects/`: `AttackDefinition`, `EffectDefinition`, `EffectSource`,
   `EffectSourceDefinition`, `EffectType`, and `SkillDefinition`.
-- `events/`: `GameEventType`.
+- `events/`: `GameEvent`, `GameEventDispatcher`, `GameEventListener`, and
+  `GameEventType`. Concrete event payloads and producer integration remain
+  deferred.
 - `movement/`: `MovementPattern` and `MovementRules`.
 - `status/`: structural status-effect and modifier definitions, instances,
   interfaces, and enums. Holder/modifier implementations and runtime behavior
