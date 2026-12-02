@@ -1,10 +1,57 @@
 package com.cardchess.data;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import org.apache.poi.EncryptedDocumentException;
+import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
+import org.apache.poi.ooxml.POIXMLException;
 
 public final class GameDataValidator {
+    private final ExcelWorkbookHeaderReader headerReader = new ExcelWorkbookHeaderReader();
+
     public GameDataValidationResult validateWorkbooks(Path workbookDirectory) {
-        return new GameDataValidationResult(List.of("Workbook validation is not implemented."));
+        Objects.requireNonNull(workbookDirectory, "workbookDirectory");
+        List<String> errors = new ArrayList<>();
+
+        for (GameDataSchema.WorkbookSchema workbookSchema : GameDataSchema.WORKBOOKS) {
+            Path workbookPath = workbookDirectory.resolve(workbookSchema.fileName());
+            if (!Files.isRegularFile(workbookPath)) {
+                errors.add(workbookSchema.fileName() + ": required workbook is missing or is not a regular file.");
+                continue;
+            }
+
+            Map<String, Set<String>> headersBySheet;
+            try {
+                headersBySheet = headerReader.readHeaders(workbookPath);
+            } catch (IOException | InvalidFormatException | EncryptedDocumentException | POIXMLException exception) {
+                String detail = exception.getMessage();
+                errors.add(workbookSchema.fileName() + ": unable to read workbook"
+                        + (detail == null || detail.isBlank() ? "." : ": " + detail));
+                continue;
+            }
+
+            for (GameDataSchema.SheetSchema sheetSchema : workbookSchema.sheets()) {
+                Set<String> headers = headersBySheet.get(sheetSchema.name());
+                if (headers == null) {
+                    errors.add(workbookSchema.fileName() + ": required sheet '" + sheetSchema.name() + "' is missing.");
+                    continue;
+                }
+
+                for (String requiredHeader : sheetSchema.requiredHeaders()) {
+                    if (!headers.contains(requiredHeader)) {
+                        errors.add(workbookSchema.fileName() + " / " + sheetSchema.name()
+                                + ": missing required header '" + requiredHeader + "'.");
+                    }
+                }
+            }
+        }
+
+        return new GameDataValidationResult(errors);
     }
 }

@@ -1,5 +1,6 @@
 package com.cardchess.data;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,7 +10,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -32,10 +35,18 @@ class GameDataValidatorTest {
     Path tempDir;
 
     @Test
-    void acceptsCommittedWorkbookDataset() {
+    void acceptsCommittedWorkbookDataset() throws IOException {
+        Map<String, byte[]> sourceWorkbookBytes = snapshotProjectWorkbooks();
+
         GameDataValidationResult result = new GameDataValidator().validateWorkbooks(PROJECT_GAME_DATA);
 
         assertTrue(result.isValid(), () -> String.join(System.lineSeparator(), result.getErrors()));
+        for (String workbookName : WORKBOOKS) {
+            assertArrayEquals(
+                    sourceWorkbookBytes.get(workbookName),
+                    Files.readAllBytes(PROJECT_GAME_DATA.resolve(workbookName)),
+                    workbookName + " must remain unchanged after validation");
+        }
     }
 
     @Test
@@ -120,6 +131,14 @@ class GameDataValidatorTest {
             Files.copy(PROJECT_GAME_DATA.resolve(workbookName), copy.resolve(workbookName));
         }
         return copy;
+    }
+
+    private static Map<String, byte[]> snapshotProjectWorkbooks() throws IOException {
+        Map<String, byte[]> snapshots = new HashMap<>();
+        for (String workbookName : WORKBOOKS) {
+            snapshots.put(workbookName, Files.readAllBytes(PROJECT_GAME_DATA.resolve(workbookName)));
+        }
+        return snapshots;
     }
 
     private static void updateWorkbook(Path workbookPath, Consumer<Workbook> change) throws IOException {
