@@ -11,14 +11,27 @@ hide empty members
 ' Application Entry Points
 ' ============================================================
 
-class Main {
-  + main(args: String[]): void
-}
+package "com.cardchess" {
+  class Main {
+    + main(args: String[]): void
+  }
 
-class GameDataManagementTool {
-  + main(args: String[]): void
-  - displayMenu(): void
-  - handleSelection(selection: int): void
+  class GameDataManagementTool {
+    + main(args: String[]): void
+    - displayMenu(): void
+    - handleSelection(selection: int): void
+  }
+
+  note right of GameDataManagementTool
+    Development-time tool for the six-workbook dataset:
+    - Validate all workbooks and cross-workbook references.
+    - Convert the complete dataset to a staging directory.
+    - Validate the generated JSON.
+    - Publish only after every validation succeeds.
+    - Keep the existing published dataset on failure.
+
+    Normal game startup does not invoke this tool.
+  end note
 }
 
 ' ============================================================
@@ -31,8 +44,7 @@ package "com.cardchess.view" {
 
   together {
     class GameLayout {
-      - player1Area: PlayerArea
-      - player2Area: PlayerArea
+      - playerAreas: List<PlayerArea>
       - boardView: BoardView
     }
 
@@ -69,8 +81,6 @@ package "com.cardchess.view" {
   ' Startup
 
   interface StartupView {
-    + requestDataUpdate(): CompletableFuture<Boolean>
-    + showUpdateError(errors: List<String>): void
     + showStartupError(error: String): void
     + showStartupComplete(): void
   }
@@ -87,9 +97,12 @@ package "com.cardchess.controller" {
     - nextUnitId: int
     - nextCardId: int
     - nextStatusEffectId: int
+    + startGame(): void
     + startTurn(): void
     + submitAction(player: Player, action: GameAction): void
+    + getGameResult(): GameResult
     - executeAction(action: GameAction): void
+    - updateGameResult(): void
     - isGameOver(): boolean
     - generateUnitInstanceId(): int
     - generateCardInstanceId(): int
@@ -97,11 +110,7 @@ package "com.cardchess.controller" {
   }
 
   class GameStartupCoordinator {
-    + initializeGame(): CompletableFuture<GameData>
-    - checkForDataUpdates(): CompletableFuture<Boolean>
-    - handleUpdateDecision(): CompletableFuture<Boolean>
-    - updateGameData(): CompletableFuture<Void>
-    - loadGameData(): CompletableFuture<GameData>
+    + initializeGame(gameData: GameData, playerAgents: List<PlayerAgent>): GameState
   }
 }
 
@@ -119,28 +128,73 @@ package "com.cardchess.model" {
       - players: List<Player>
       - currentPlayer: Player
       - turnNumber: int
+      - result: GameResult
+      + GameState(board: Board, players: List<Player>, startingPlayer: Player)
+      + getBoard(): Board
+      + getPlayers(): List<Player>
+      + getCurrentPlayer(): Player
+      + getTurnNumber(): int
+      + getResult(): GameResult
     }
 
     class Player {
+      - boardSide: BoardSide
+      - playerUnit: UnitInstance
       - deckList: DeckList
       - hand: List<CardInstance>
       - drawPile: List<CardInstance>
       - discardPile: List<CardInstance>
       - units: List<UnitInstance>
       - agent: PlayerAgent
+      + Player(boardSide: BoardSide, deckList: DeckList, agent: PlayerAgent)
+      + getBoardSide(): BoardSide
+      + getPlayerUnit(): UnitInstance
+      + getDeckList(): DeckList
+      + getHand(): List<CardInstance>
+      + getDrawPile(): List<CardInstance>
+      + getDiscardPile(): List<CardInstance>
+      + getUnits(): List<UnitInstance>
+      + getAgent(): PlayerAgent
+      + setPlayerUnit(playerUnit: UnitInstance): void
+      + registerUnit(unit: UnitInstance): void
+      + loadDrawPile(cards: List<CardInstance>): void
       + drawCards(amount: int): List<CardInstance>
+    }
+
+    enum BoardSide {
+      NORTH
+      EAST
+      SOUTH
+      WEST
+    }
+
+    enum GameOutcome {
+      IN_PROGRESS
+      PLAYER_WON
+      DRAW
+    }
+
+    class GameResult {
+      - outcome: GameOutcome
+      - winner: Player
+      + GameResult(outcome: GameOutcome, winner: Player)
+      + getOutcome(): GameOutcome
+      + getWinner(): Player
     }
 
     class Board {
       - rows: int
       - columns: int
       - units: UnitInstance[][]
+      + Board(rows: int, columns: int)
       + placeUnit(unit: UnitInstance, position: Position): void
-      + moveUnit(unit: UnitInstance, position: Position): void
+      + moveUnit(from: Position, to: Position): boolean
       + removeUnit(position: Position): UnitInstance
       + getUnitAt(position: Position): UnitInstance
       + containsUnit(unit: UnitInstance): boolean
       + isWithinBounds(position: Position): boolean
+      + getRows(): int
+      + getColumns(): int
     }
 
     class Position <<record>> {
@@ -148,8 +202,9 @@ package "com.cardchess.model" {
       - column: int
     }
   }
+}
 
-  ' Actions and Validation
+package "com.cardchess.model.actions" {
 
   class ActionValidator {
     + validate(action: GameAction, player: Player, gameState: GameState): ActionValidationResult
@@ -192,22 +247,13 @@ package "com.cardchess.model" {
       - targetSelection: TargetSelection
     }
 
-    class DrawCardAction {
-      - amount: int
-      + DrawCardAction(amount: int)
-    }
-
-    class DiscardCardAction {
-      - card: CardInstance
-      + DiscardCardAction(card: CardInstance)
-    }
-
     class EndTurnAction {
       + EndTurnAction()
     }
   }
+}
 
-  ' Player Agents
+package "com.cardchess.model.agents" {
 
   together {
     interface PlayerAgent {
@@ -223,26 +269,32 @@ package "com.cardchess.model" {
 
     class CPUPlayerAgent
   }
+}
 
-  ' Cards and Decks
+package "com.cardchess.model.cards" {
 
   together {
     class DeckList {
       - cards: List<CardDefinition>
-      {static} - MAX_SIZE: int = 30
+      {static} - REQUIRED_SIZE: int = 30
+      + DeckList(cards: List<CardDefinition>)
+      + getCards(): List<CardDefinition>
     }
 
     abstract class CardDefinition {
       - id: String
       - identifier: String
       - displayName: String
-      + createInstance(id: int): CardInstance
+      + createInstance(id: int, owner: Player): CardInstance
     }
 
     class CardInstance {
       - id: int
       - definition: CardDefinition
       - owner: Player
+      + CardInstance(id: int, definition: CardDefinition, owner: Player)
+      + getDefinition(): CardDefinition
+      + getOwner(): Player
     }
 
     class UnitCardDefinition {
@@ -257,8 +309,9 @@ package "com.cardchess.model" {
       - skill: SkillDefinition
     }
   }
+}
 
-  ' Units
+package "com.cardchess.model.units" {
 
   together {
     class UnitDefinition {
@@ -266,30 +319,39 @@ package "com.cardchess.model" {
       - identifier: String
       - displayName: String
       - maxHealth: int
+      - isPlayerUnit: boolean
       - attacks: List<AttackDefinition>
       - skills: List<SkillDefinition>
       - ability: AbilityDefinition
       - movementRules: MovementRules
+      + getMaxHealth(): int
+      + isPlayerUnit(): boolean
     }
 
     class UnitInstance {
-      - id: int
+      - id: String
       - health: int
       - position: Position
+      - board: Board
       - owner: Player
       - definition: UnitDefinition
+      + UnitInstance(id: String, owner: Player, definition: UnitDefinition)
       + getPosition(): Position
       + getHealth(): int
       + getOwner(): Player
       + getDefinition(): UnitDefinition
-      + getId(): int
+      + getId(): String
       + isAlive(): boolean
+      + moveTo(position: Position): void
+      + removeFromBoard(): void
+      + attachToBoard(board: Board, position: Position): void
       + takeDamage(damage: int): void
       + heal(health: int): void
     }
   }
+}
 
-  ' Effect Sources and Definitions
+package "com.cardchess.model.effects" {
 
   together {
     interface EffectSource {
@@ -301,15 +363,17 @@ package "com.cardchess.model" {
       - identifier: String
       - displayName: String
       - effects: List<EffectDefinition>
-      + generateDescription(): String
+      + {abstract} generateDescription(): String
     }
 
-    class AttackDefinition
-    class SkillDefinition
+    abstract class AttackDefinition {
+      - maxRange: int
+      - requiresLineOfSight: boolean
+    }
 
-    class AbilityDefinition {
-      - activationType: ActivationType
-      - triggers: List<AbilityTriggerDefinition>
+    abstract class SkillDefinition {
+      - maxRange: int
+      - requiresLineOfSight: boolean
     }
 
     class EffectDefinition {
@@ -326,14 +390,10 @@ package "com.cardchess.model" {
       - targetSelection: TargetSelection
     }
 
-    enum ActivationType {
-      PASSIVE
-      MANUAL
-      TRIGGERED
-    }
   }
+}
 
-  ' Game Events and Ability Triggers
+package "com.cardchess.model.events" {
 
   together {
     interface GameEvent {
@@ -380,6 +440,34 @@ package "com.cardchess.model" {
       STATUS_EFFECT_EXPIRED
     }
 
+    class GameEventDispatcher {
+      - listeners: List<GameEventListener>
+      - eventQueue: Queue<GameEvent>
+      - processing: boolean
+      + publish(event: GameEvent): void
+      + subscribe(listener: GameEventListener): void
+      + processQueue(): void
+    }
+
+    interface GameEventListener {
+      + onEvent(event: GameEvent): void
+    }
+  }
+}
+
+package "com.cardchess.model.abilities" {
+  together {
+    abstract class AbilityDefinition {
+      - activationType: ActivationType
+      - triggers: List<AbilityTriggerDefinition>
+    }
+
+    enum ActivationType {
+      PASSIVE
+      MANUAL
+      TRIGGERED
+    }
+
     class AbilityTriggerDefinition {
       - eventType: GameEventType
       - conditions: List<TriggerConditionDefinition>
@@ -399,23 +487,10 @@ package "com.cardchess.model" {
       - evaluateConditions(trigger: AbilityTriggerDefinition, event: GameEvent): boolean
       - activateAbility(owner: EffectSource, ability: AbilityDefinition, event: GameEvent): void
     }
-
-    class GameEventDispatcher {
-      - listeners: List<GameEventListener>
-      - eventQueue: Queue<GameEvent>
-      - processing: boolean
-      + publish(event: GameEvent): void
-      + subscribe(listener: GameEventListener): void
-      + processQueue(): void
-    }
-
-    interface GameEventListener {
-      + onEvent(event: GameEvent): void
-    }
   }
+}
 
-  ' Targeting
-
+package "com.cardchess.model.targeting" {
   together {
     interface Targetable
 
@@ -452,8 +527,9 @@ package "com.cardchess.model" {
       ALL_OTHER_MATCHING_TARGETS
     }
   }
+}
 
-  ' Effect Execution
+package "com.cardchess.model.effects" {
 
   together {
     enum EffectType {
@@ -486,8 +562,9 @@ package "com.cardchess.model" {
     class DiscardCardEffectBehavior
     class ApplyStatusEffectBehavior
   }
+}
 
-  ' Status Effects
+package "com.cardchess.model.status" {
 
   together {
     class StatusEffectDefinition {
@@ -569,17 +646,20 @@ package "com.cardchess.model" {
       MOVEMENT_DISTANCE
     }
 
-    enum ActionType {
-      MOVE
-      PLAY_CARD
-      USE_ATTACK
-      USE_SKILL
-      USE_ABILITY
-    }
   }
+}
 
-  ' Movement
+package "com.cardchess.model.actions" {
+  enum ActionType {
+    MOVE
+    PLAY_CARD
+    ATTACK
+    USE_SKILL
+    USE_ABILITY
+  }
+}
 
+package "com.cardchess.model.movement" {
   together {
     enum MovementPattern {
       BASIC
@@ -599,14 +679,16 @@ package "com.cardchess.model" {
       + calculateEffectiveMovement(unit: UnitInstance): MovementRules
       + calculateValidMoves(unit: UnitInstance, board: Board): Set<Position>
     }
-
-    class StatCalculator {
-      + calculateEffectiveValue(baseValue: double, stat: StatType, target: Modifiable): double
-    }
   }
+}
 
-  ' Shared Definition Contract
+package "com.cardchess.model.status" {
+  class StatCalculator {
+    + calculateEffectiveValue(baseValue: double, stat: StatType, target: Modifiable): double
+  }
+}
 
+package "com.cardchess.model" {
   interface GameDefinition {
     + getId(): String
     + getIdentifier(): String
@@ -641,17 +723,29 @@ package "com.cardchess.data" {
   }
 
   class GameDataUpdateChecker {
-    + checkForUpdates(): boolean
-    - calculateWorkbookHash(file: File): String
+    + checkForChanges(workbookDirectory: Path): boolean
+    - calculateDatasetHash(workbookDirectory: Path): String
   }
 
+  note right of GameDataUpdateChecker
+    Dataset change detection is used only by
+    GameDataManagementTool during development.
+    Normal game startup does not invoke this checker.
+  end note
+
   class ExcelGameDataConverter {
-    + convert(excelFile: File, outputDirectory: File): GameDataConversionResult
-    - readWorkbook(file: File): Workbook
-    - writeJsonFiles(): void
+    + convert(workbookDirectory: Path, outputDirectory: Path): GameDataConversionResult
+    - readWorkbooks(workbookDirectory: Path): Map<String, Workbook>
+    - writeJsonFiles(stagingDirectory: Path): void
   }
 
   note right of ExcelGameDataConverter
+    Development-time conversion only:
+    - Reads the six workbooks as one dataset.
+    - Writes generated JSON to a staging directory under
+      src/main/resources/game-data/.
+    - Does not replace the published dataset.
+
     Collection ordering:
     - Worksheet row order determines collection order.
     - Rows are processed from top to bottom.
@@ -660,8 +754,8 @@ package "com.cardchess.data" {
   end note
 
   class GameDataValidator {
-    + validateWorkbook(): GameDataValidationResult
-    + validateJson(): GameDataValidationResult
+    + validateWorkbooks(workbookDirectory: Path): GameDataValidationResult
+    + validateJson(jsonDirectory: Path): GameDataValidationResult
   }
 
   class GameDataLoader {
@@ -675,10 +769,35 @@ package "com.cardchess.data" {
     - createDefinitionRegistry<T extends GameDefinition>(definitions: List<T>): GameDefinitionRegistry<T>
   }
 
+  note right of GameDataLoader
+    Normal gameplay loads the already-generated
+    JSON resources. It does not read workbooks,
+    convert data, or modify resources.
+  end note
+
   class GameDataVersionInfo {
-    - excelHash: String
-    - lastUpdated: LocalDateTime
+    - datasetId: String
+    - schemaVersion: String
+    - converterVersion: String
+    - workbooks: Map<String, String>
+    - datasetHash: String
+    - generatedAt: LocalDateTime
   }
+
+  note right of GameDataVersionInfo
+    Manifest fields:
+    - datasetId
+    - schemaVersion
+    - converterVersion
+    - workbooks: filename to SHA-256 hash
+    - datasetHash
+
+    Compute datasetHash as a deterministic SHA-256 over
+    schemaVersion, converterVersion, and the sorted
+    workbook filenames with their SHA-256 hashes.
+    generatedAt is optional diagnostic metadata and
+    is excluded from the deterministic datasetHash.
+  end note
 
   class GameDataValidationResult {
     - valid: boolean
@@ -704,7 +823,7 @@ package "com.cardchess.data" {
 
   class ExcelWorkbookSetup {
     + ensureWorkbookStructure(): WorkbookSetupResult
-    - findWorkbook(): File
+    - findWorkbooks(workbookDirectory: Path): Map<String, File>
     - checkRequiredSheets(workbook: Workbook): void
     - createMissingSheets(workbook: Workbook): void
     - checkRequiredHeaders(workbook: Workbook): void
@@ -722,7 +841,7 @@ package "com.cardchess.data" {
   }
 
   class GameDataSchema {
-    - sheets: List<SheetSchema>
+    - workbooks: Map<String, List<SheetSchema>>
   }
 
   class SheetSchema {
@@ -744,28 +863,48 @@ package "com.cardchess.data" {
     BOOLEAN
     ENUM
   }
+
+  note right of GameDataSchema
+    The schema describes all six workbooks as one dataset.
+
+    Required gameplay columns:
+    - Definitions.xlsx / Units.isPlayerUnit: BOOLEAN.
+      Exactly one loaded UnitDefinition is true.
+    - Attacks.maxRange: INTEGER.
+    - Attacks.requiresLineOfSight: BOOLEAN.
+    - Skills.maxRange: INTEGER.
+    - Skills.requiresLineOfSight: BOOLEAN.
+
+    Unit-to-attack and unit-to-skill relationships come
+    only from identifier lists in Definitions.xlsx / Units.
+    Relationships.xlsx / UnitAttacks and UnitSkills are not
+    used as relationship sources.
+
+    Validate cross-workbook references and report missing
+    definitions or behaviors; do not generate substitutes.
+  end note
 }
 
 ' ============================================================
 ' Relationships: Application and Startup
 ' ============================================================
 
-' Startup workflow
-
 GameDataUpdateChecker --> GameDataVersionInfo : checks stored version
-GameStartupCoordinator ..> GameDataUpdateChecker : checks for updates
-GameStartupCoordinator ..> GameDataValidator : validates data
-GameStartupCoordinator ..> ExcelGameDataConverter : requests conversion
-GameStartupCoordinator ..> GameDataLoader : loads game data
-GameStartupCoordinator ..> GameData : produces
+GameStartupCoordinator ..> GameData : initializes from
+GameStartupCoordinator ..> GameState : creates
+GameStartupCoordinator ..> PlayerAgent : initializes players
 ExcelGameDataConverter ..> GameDataConversionResult : returns
 GameDataLoader ..> GameData : creates
+GameDataLoader ..> GameDataVersionInfo : reads resource manifest
+Main ..> GameDataLoader : loads game data
+Main ..> GameStartupCoordinator : starts game
 
 ' Game data management tool
 
 GameDataManagementTool ..> ExcelWorkbookSetup : runs
 GameDataManagementTool ..> GameDataValidator : runs
 GameDataManagementTool ..> ExcelGameDataConverter : runs
+GameDataManagementTool ..> GameDataUpdateChecker : identifies dataset changes
 ExcelWorkbookSetup ..> WorkbookSetupResult : returns
 
 ' ============================================================
@@ -832,27 +971,30 @@ GameAction <|.. UseAttackAction
 GameAction <|.. UseSkillAction
 GameAction <|.. UseAbilityAction
 GameAction <|.. PlayCardAction
-GameAction <|.. DrawCardAction
-GameAction <|.. DiscardCardAction
 GameAction <|.. EndTurnAction
 
 ' Game state and board
 
 GameState "1" *-- "1" Board : board
-GameState "1" *-- "2..*" Player : players
+GameState "1" *-- "2..4" Player : players
 GameState "1" --> "1" Player : current player
+GameState "1" *-- "1" GameResult : result
 Board "1" -- "0..*" UnitInstance : contains
+GameResult --> GameOutcome
+GameResult --> "0..1" Player : winner
 
 ' Player ownership
 
 Player "1" *-- "1" DeckList : deck list
 Player "1" *-- "0..*" CardInstance : owns
 Player "1" *-- "0..*" UnitInstance : owns
+Player --> BoardSide : assigned side
+Player --> "1" UnitInstance : Player Unit
 Player --> PlayerAgent : controlled by
 
 ' Cards and decks
 
-DeckList --> "0..30" CardDefinition : definitions
+DeckList --> "30" CardDefinition : definitions
 CardInstance "0..*" --> "1" CardDefinition : instance of
 AttackCardDefinition --> "1" AttackDefinition : attack
 SkillCardDefinition --> "1" SkillDefinition : skill
@@ -895,7 +1037,6 @@ UseAbilityAction --> "0..1" TargetSelection : targets
 TargetSelection --> "0..*" Targetable : selected targets
 MoveUnitAction --> UnitInstance : unit
 MoveUnitAction --> Position : destination
-DiscardCardAction --> CardInstance : card
 UseAttackAction --> AttackDefinition
 UseSkillAction --> SkillDefinition
 UseAbilityAction --> AbilityDefinition
@@ -942,10 +1083,6 @@ EffectDefinition --> "0..1" StatusEffectDefinition : status effect to apply
 
 ' Status effect ownership and runtime instances
 
-StatusEffectHolder <|.. CardInstance
-StatusEffectHolder <|.. UnitInstance
-StatusEffectHolder <|.. Player
-
 StatusEffectHolder "1" o-- "0..*" StatusEffectInstance : active effects
 StatusEffectInstance --> StatusEffectDefinition : definition
 StatusEffectDefinition --> StackingPolicy
@@ -960,10 +1097,6 @@ StatusEffectBehaviorDefinition <|.. ActionRestrictionDefinition
 StatusEffectBehaviorDefinition <|.. MovementRuleModifierDefinition
 
 ' Runtime stat modifiers
-
-Modifiable <|.. CardInstance
-Modifiable <|.. UnitInstance
-Modifiable <|.. Player
 
 StatusEffectInstance "1" *-- "0..*" StatModifierInstance : active stat modifiers
 StatModifierInstance --> "1" StatModifierDefinition : uses
@@ -990,6 +1123,13 @@ StatusEffectManager --> StatusEffectHolder : manages
 
 StatCalculator ..> Modifiable : reads modifiers
 StatCalculator ..> StatModifierInstance : calculates
+
+note bottom of StatusEffectHolder
+  The interface declarations are retained. Player, UnitInstance, and
+  CardInstance do not implement StatusEffectHolder or Modifiable until
+  status/modifier instance construction, storage, and access contracts
+  are designed.
+end note
 
 ' ============================================================
 ' Relationships: Ability Triggers
@@ -1032,6 +1172,8 @@ MovementCalculator ..> MovementRules : calculates
 MovementRules --> MovementPattern
 MovementCalculator ..> UnitInstance : reads
 MovementCalculator ..> Board : checks
+ActionValidator ..> MovementCalculator : validates destinations
+ActionValidator ..> TargetSelectionRule : validates targets
 
 ' ============================================================
 ' Relationships: View
@@ -1048,7 +1190,7 @@ GameStartupCoordinator ..> StartupView : communicates with
 
 ' View composition
 
-GameLayout "1" *-- "2" PlayerArea
+GameLayout "1" *-- "2..4" PlayerArea
 GameLayout "1" *-- "1" BoardView
 PlayerArea "1" *-- "1" HandView
 PlayerArea "1" *-- "1" DrawPileView
@@ -1069,6 +1211,7 @@ BoardView ..> Board : displays
 ' ============================================================
 
 GameController --> GameState : manages
+GameController --> GameResult : reports
 GameController ..> Player : uses
 GameController ..> GameAction : executes
 GameController --> ActionValidator : validates actions
@@ -1091,14 +1234,25 @@ end note
 
 note right of GameController
   Action execution:
+  - Only the current, non-eliminated player may act.
+  - Validate ownership, hand membership, targets,
+    ranges, line of sight, and active action restrictions.
+  - Allow any number of valid actions before EndTurnAction.
   - MoveUnitAction: updates board position.
   - UseAttackAction: executes attack effects.
   - UseSkillAction: executes skill effects.
   - UseAbilityAction: executes manual ability effects.
-  - PlayCardAction: executes card effects
-    and moves the card to the discard pile.
-  - DrawCardAction: draws cards.
-  - DiscardCardAction: discards a card.
+  - UseAttackAction and UseSkillAction require
+    definitions listed on their source unit.
+  - UseAbilityAction requires a manual ability
+    listed on its source unit.
+  - PlayCardAction emits CardPlayedEvent before
+    resolving effects, then moves the card to discard.
+  - Attack/skill cards use the owner's Player Unit as source.
+  - UnitCards deploy units in the owner's exclusive
+    three-rank deployment area.
+  - Draws and discards occur only automatically
+    or through card/effect resolution.
   - EndTurnAction: transitions to the next turn.
 
   Event processing:
@@ -1107,6 +1261,128 @@ note right of GameController
   - Events generated by triggered abilities
     are appended to the queue.
   - Continue processing until the queue is empty.
+  - Update the game result after the queue is drained.
+  - If a Player Unit is destroyed, eliminate its owner
+    and remove their other units without UnitDiedEvents.
+  - If the game continues, advance clockwise,
+    skipping eliminated players.
+end note
+
+note right of GameStartupCoordinator
+  Game setup:
+  - Accept 2-4 PlayerAgents and loaded GameData.
+  - Require exactly one UnitDefinition marked isPlayerUnit.
+  - Create a 9x9 board.
+  - Two players use opposite sides; three use three
+    distinct sides; four use all four sides.
+  - Randomize side assignment and starting player independently.
+  - Generate each 30-definition DeckList with replacement,
+    ensuring at least one UnitCard.
+  - Create each Player with its assigned side, DeckList,
+    and PlayerAgent.
+  - Create its Player Unit with that Player as owner, then
+    assign it using Player.setPlayerUnit().
+  - Create owned CardInstances from each DeckList and load
+    each draw pile before dealing five opening cards.
+  - Place each Player Unit in the middle square of its
+    second rank inward from its assigned edge.
+  - Reserve three-rank bands at all four board edges.
+end note
+
+note right of GameState
+  - Requires a 9x9 board and 2-4 distinct Player instances.
+  - Rejects duplicate Player instances.
+  - Rejects Players without an assigned Player Unit.
+  - The starting player must be in players.
+  - With two players, sides are opposite; with three, sides are distinct;
+    with four, all four sides are used.
+  - Initializes currentPlayer to startingPlayer, turnNumber to 1,
+    and result to IN_PROGRESS with no winner.
+  - Exposes read-only state; transitions are managed by GameController.
+end note
+
+note right of Player
+  - Starts without a Player Unit; setPlayerUnit assigns it once and registers it in units.
+  - registerUnit rejects null and duplicate units.
+  - loadDrawPile is for initial setup; index 0 is the top.
+  - drawCards draws from index 0, stops at hand capacity or an empty pile,
+    and never reshuffles the discard pile.
+  - Negative draw amounts are rejected; zero draws no cards.
+  - Collection getters do not expose mutable internal collections.
+  - Does not publish game events.
+end note
+
+note right of Board
+  - Accepts any positive dimensions; GameState requires 9x9.
+  - Invalid positions throw IllegalArgumentException.
+  - Placement, movement, and removal synchronize UnitInstance positions.
+  - UnitInstance starts off-board with null position; moveTo requires a
+    non-null position and removeFromBoard clears it.
+  - A unit already on the board cannot be placed elsewhere; placement onto
+    an occupied position is rejected.
+  - moveUnit returns false for an empty source, occupied destination,
+    or identical source and destination; failures do not mutate the board.
+end note
+
+note right of ActionValidator
+  Validation:
+  - Require the submitting player to be current and active.
+  - Require actors and sources to belong to that player.
+  - Require played cards to be in that player's hand.
+  - Apply restrictions on the player, source unit,
+    and played card.
+  - Reject invalid player-selected targets.
+  - An automatic selection with no matches is a no-op.
+end note
+
+note right of GameResult
+  winner is present only when outcome is PLAYER_WON.
+  DRAW and IN_PROGRESS have no winner.
+end note
+
+note right of UnitDefinition
+  Exactly one definition in GameData has isPlayerUnit=true.
+  Every player starts with an instance of that definition.
+end note
+
+note right of DeckList
+  Each DeckList contains exactly 30 card definitions,
+  sampled independently with replacement from available
+  definitions. At least one definition must be a UnitCard;
+  select the remaining definitions uniformly.
+  getCards() does not expose the mutable internal collection.
+end note
+
+note right of UnitInstance
+  - Unit IDs are String values and owner is required at construction.
+  Starts off-board with position null.
+  moveTo requires a non-null Position and rejects detached units.
+  Only Board operations establish, change, or clear a unit's position.
+  attachToBoard is called by Board after placement.
+  removeFromBoard clears the position after Board removal.
+  Health initializes to definition.getMaxHealth().
+end note
+
+note right of EffectSourceDefinition
+  generateDescription() remains abstract until its behavior is designed.
+end note
+
+note right of TargetSelectionRule
+  Range and line of sight:
+  - Attack/skill maxRange uses inclusive Euclidean distance.
+  - requiresLineOfSight is configured per definition.
+  - A Player target uses that player's Player Unit square.
+  - CardInstance targets are non-spatial.
+end note
+
+note right of MovementCalculator
+  Movement validation:
+  - BASIC follows any of eight straight directions.
+  - DIAGONAL, HORIZONTAL, and VERTICAL restrict direction.
+  - RADIUS uses Euclidean distance and does not trace a path.
+  - Destinations must be unoccupied.
+  - Occupied intermediate squares block straight movement
+    unless canJumpOverOccupiedSpaces is true.
 end note
 
 note right of GameEventDispatcher

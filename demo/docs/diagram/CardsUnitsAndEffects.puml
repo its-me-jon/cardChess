@@ -9,38 +9,36 @@ skinparam packageStyle rectangle
 hide empty members
 
 package "com.cardchess.model" {
-
-  ' ============================================================
-  ' Shared Definition Contract
-  ' ============================================================
-
   interface GameDefinition {
     + getId(): String
     + getIdentifier(): String
     + getDisplayName(): String
   }
+}
 
-  ' ============================================================
-  ' Cards and Decks
-  ' ============================================================
-
+package "com.cardchess.model.cards" {
   together {
     class DeckList {
       - cards: List<CardDefinition>
-      {static} - MAX_SIZE: int = 30
+      {static} - REQUIRED_SIZE: int = 30
+      + DeckList(cards: List<CardDefinition>)
+      + getCards(): List<CardDefinition>
     }
 
     abstract class CardDefinition {
       - id: String
       - identifier: String
       - displayName: String
-      + createInstance(id: int): CardInstance
+      + createInstance(id: int, owner: Player): CardInstance
     }
 
     class CardInstance {
       - id: int
       - definition: CardDefinition
       - owner: Player
+      + CardInstance(id: int, definition: CardDefinition, owner: Player)
+      + getDefinition(): CardDefinition
+      + getOwner(): Player
     }
 
     class UnitCardDefinition {
@@ -55,44 +53,48 @@ package "com.cardchess.model" {
       - skill: SkillDefinition
     }
   }
+}
 
-  ' ============================================================
-  ' Units
-  ' ============================================================
-
+package "com.cardchess.model.units" {
   together {
     class UnitDefinition {
       - id: String
       - identifier: String
       - displayName: String
       - maxHealth: int
+      - isPlayerUnit: boolean
       - attacks: List<AttackDefinition>
       - skills: List<SkillDefinition>
       - ability: AbilityDefinition
       - movementRules: MovementRules
+      + getMaxHealth(): int
+      + isPlayerUnit(): boolean
     }
 
     class UnitInstance {
-      - id: int
+      - id: String
       - health: int
       - position: Position
+      - board: Board
       - owner: Player
       - definition: UnitDefinition
+      + UnitInstance(id: String, owner: Player, definition: UnitDefinition)
       + getPosition(): Position
       + getHealth(): int
       + getOwner(): Player
       + getDefinition(): UnitDefinition
-      + getId(): int
+      + getId(): String
       + isAlive(): boolean
+      + moveTo(position: Position): void
+      + removeFromBoard(): void
+      + attachToBoard(board: Board, position: Position): void
       + takeDamage(damage: int): void
       + heal(health: int): void
     }
   }
+}
 
-  ' ============================================================
-  ' Effect Sources and Definitions
-  ' ============================================================
-
+package "com.cardchess.model.effects" {
   together {
     interface EffectSource {
       + getSourcePlayer(): Player
@@ -103,15 +105,17 @@ package "com.cardchess.model" {
       - identifier: String
       - displayName: String
       - effects: List<EffectDefinition>
-      + generateDescription(): String
+      + {abstract} generateDescription(): String
     }
 
-    class AttackDefinition
-    class SkillDefinition
+    abstract class AttackDefinition {
+      - maxRange: int
+      - requiresLineOfSight: boolean
+    }
 
-    class AbilityDefinition {
-      - activationType: ActivationType
-      - triggers: List<AbilityTriggerDefinition>
+    abstract class SkillDefinition {
+      - maxRange: int
+      - requiresLineOfSight: boolean
     }
 
     class EffectDefinition {
@@ -128,17 +132,10 @@ package "com.cardchess.model" {
       - targetSelection: TargetSelection
     }
 
-    enum ActivationType {
-      PASSIVE
-      MANUAL
-      TRIGGERED
-    }
   }
+}
 
-  ' ============================================================
-  ' Targeting
-  ' ============================================================
-
+package "com.cardchess.model.targeting" {
   together {
     interface Targetable
 
@@ -175,11 +172,9 @@ package "com.cardchess.model" {
       ALL_OTHER_MATCHING_TARGETS
     }
   }
+}
 
-  ' ============================================================
-  ' Effect Execution
-  ' ============================================================
-
+package "com.cardchess.model.effects" {
   together {
     enum EffectType {
       DAMAGE
@@ -211,14 +206,23 @@ package "com.cardchess.model" {
     class DiscardCardEffectBehavior
     class ApplyStatusEffectBehavior
   }
+}
 
-  ' ============================================================
-  ' Ability Triggers
-  ' ============================================================
-
+package "com.cardchess.model.abilities" {
   together {
+    abstract class AbilityDefinition {
+      - activationType: ActivationType
+      - triggers: List<AbilityTriggerDefinition>
+    }
+
+    enum ActivationType {
+      PASSIVE
+      MANUAL
+      TRIGGERED
+    }
+
     class AbilityTriggerDefinition {
-      - eventType: GameEventType
+      - eventType: com.cardchess.model.events.GameEventType
       - conditions: List<TriggerConditionDefinition>
     }
 
@@ -229,21 +233,21 @@ package "com.cardchess.model" {
     class DeadUnitIsEnemyCondition
     class EventSourceIsEnemyCondition
     class DamageAmountCondition
-
-    enum GameEventType {
-      UNIT_DAMAGED
-      UNIT_DIED
-      CARD_PLAYED
-      CARD_DRAWN
-      TURN_STARTED
-      STATUS_EFFECT_EXPIRED
-    }
   }
+}
 
-  ' ============================================================
-  ' Status Effects
-  ' ============================================================
+package "com.cardchess.model.events" {
+  enum GameEventType {
+    UNIT_DAMAGED
+    UNIT_DIED
+    CARD_PLAYED
+    CARD_DRAWN
+    TURN_STARTED
+    STATUS_EFFECT_EXPIRED
+  }
+}
 
+package "com.cardchess.model.status" {
   together {
     class StatusEffectDefinition {
       - id: String
@@ -319,19 +323,20 @@ package "com.cardchess.model" {
       MOVEMENT_DISTANCE
     }
 
-    enum ActionType {
-      MOVE
-      PLAY_CARD
-      USE_ATTACK
-      USE_SKILL
-      USE_ABILITY
-    }
   }
+}
 
-  ' ============================================================
-  ' Movement
-  ' ============================================================
+package "com.cardchess.model.actions" {
+  enum ActionType {
+    MOVE
+    PLAY_CARD
+    ATTACK
+    USE_SKILL
+    USE_ABILITY
+  }
+}
 
+package "com.cardchess.model.movement" {
   together {
     enum MovementPattern {
       BASIC
@@ -351,12 +356,33 @@ package "com.cardchess.model" {
       + calculateEffectiveMovement(unit: UnitInstance): MovementRules
       + calculateValidMoves(unit: UnitInstance, board: Board): Set<Position>
     }
-
-    class StatCalculator {
-      + calculateEffectiveValue(baseValue: double, stat: StatType, target: Modifiable): double
-    }
   }
 }
+
+package "com.cardchess.model.status" {
+  class StatCalculator {
+    + calculateEffectiveValue(baseValue: double, stat: StatType, target: Modifiable): double
+  }
+}
+
+note right of DeckList
+  Contains exactly 30 card definitions.
+  getCards() does not expose the mutable internal collection.
+end note
+
+note right of UnitInstance
+  Unit IDs are String values and owner is required at construction.
+  Starts off-board with position null.
+  moveTo requires a non-null Position and rejects detached units.
+  Only Board operations establish, change, or clear a unit's position.
+  attachToBoard is called by Board after placement.
+  removeFromBoard clears the position after Board removal.
+  Health initializes to definition.getMaxHealth().
+end note
+
+note right of EffectSourceDefinition
+  generateDescription() remains abstract until its behavior is designed.
+end note
 
 ' ============================================================
 ' Definition Relationships
@@ -381,7 +407,7 @@ EffectSourceDefinition "1" *-- "0..*" EffectDefinition : effects (ordered)
 ' Cards and Units
 ' ============================================================
 
-DeckList --> "0..30" CardDefinition : definitions
+DeckList --> "30" CardDefinition : definitions
 
 CardInstance "0..*" --> "1" CardDefinition : instance of
 
@@ -465,14 +491,6 @@ TriggerConditionDefinition <|.. DamageAmountCondition
 ' Status Effects
 ' ============================================================
 
-StatusEffectHolder <|.. CardInstance
-StatusEffectHolder <|.. UnitInstance
-StatusEffectHolder <|.. Player
-
-Modifiable <|.. CardInstance
-Modifiable <|.. UnitInstance
-Modifiable <|.. Player
-
 StatusEffectHolder "1" o-- "0..*" StatusEffectInstance : active effects
 StatusEffectInstance --> StatusEffectDefinition : definition
 
@@ -510,6 +528,13 @@ MovementCalculator ..> StatusEffectHolder : reads active effects
 StatCalculator ..> Modifiable : reads modifiers
 StatCalculator ..> StatModifierInstance : calculates
 
+note bottom of StatusEffectHolder
+  The interface declarations are retained. Player, UnitInstance, and
+  CardInstance do not implement StatusEffectHolder or Modifiable until
+  status/modifier instance construction, storage, and access contracts
+  are designed.
+end note
+
 note right of StatusEffectDefinition
   Duration configuration:
   - TURN_COUNT requires duration.
@@ -535,6 +560,26 @@ note right of MovementRuleModifierDefinition
 
   Multiple reductions are additive.
   Effective distance cannot be below 0.
+end note
+
+note right of UnitDefinition
+  Exactly one definition in GameData has isPlayerUnit=true.
+  Every player starts with an instance of that definition.
+end note
+
+note right of TargetSelectionRule
+  For range checks, a Player target uses that player's
+  Player Unit square. CardInstance targets are non-spatial.
+end note
+
+note right of MovementCalculator
+  Movement patterns:
+  - BASIC follows any of eight straight directions.
+  - DIAGONAL, HORIZONTAL, and VERTICAL restrict direction.
+  - RADIUS uses Euclidean distance and does not trace a path.
+  - Destinations must be unoccupied.
+  - Occupied intermediate squares block straight movement
+    unless canJumpOverOccupiedSpaces is true.
 end note
 
 note bottom of EffectExecutor

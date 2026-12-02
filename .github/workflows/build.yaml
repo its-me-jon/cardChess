@@ -1,0 +1,61 @@
+name: Build and generate reports
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 23
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '23'
+          cache: maven
+          cache-dependency-path: demo/pom.xml
+
+      - name: Run tests
+        id: tests
+        working-directory: demo
+        run: mvn --batch-mode clean test
+
+      - name: Generate site reports
+        id: site
+        if: ${{ steps.tests.outcome == 'success' }}
+        working-directory: demo
+        run: mvn --batch-mode site
+
+      - name: Check generated reports
+        id: reports
+        if: ${{ steps.tests.outcome == 'success' && steps.site.outcome == 'success' }}
+        working-directory: demo
+        shell: bash
+        run: |
+          if [ ! -f target/site/reports/apidocs/index.html ]; then
+            echo "::error title=Javadoc report missing::The Site build did not generate the required Javadoc report."
+            exit 1
+          fi
+
+          if [ -f target/site/jacoco/index.html ]; then
+            echo "JaCoCo report is available."
+          else
+            echo "::warning title=JaCoCo report unavailable::No JaCoCo execution data was produced; coverage has not been measured."
+          fi
+
+      - name: Upload available reports
+        if: ${{ steps.tests.outcome == 'success' && steps.site.outcome == 'success' && steps.reports.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: card-chess-reports
+          path: |
+            demo/target/site/reports/apidocs/
+            demo/target/site/jacoco/
+          if-no-files-found: warn

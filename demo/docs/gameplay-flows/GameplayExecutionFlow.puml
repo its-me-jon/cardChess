@@ -19,15 +19,15 @@ title Action Execution
 
 autonumber
 
-actor Player
-participant GameController
-participant ActionValidator
-participant EffectExecutor
-participant EffectBehaviorRegistry
-participant GameEventDispatcher
-participant AbilityTriggerResolver
-participant StatusEffectManager
-participant GameState
+actor "com.cardchess.model.Player" as Player
+participant "com.cardchess.controller.GameController" as GameController
+participant "com.cardchess.model.actions.ActionValidator" as ActionValidator
+participant "com.cardchess.model.effects.EffectExecutor" as EffectExecutor
+participant "com.cardchess.model.effects.EffectBehaviorRegistry" as EffectBehaviorRegistry
+participant "com.cardchess.model.events.GameEventDispatcher" as GameEventDispatcher
+participant "com.cardchess.model.abilities.AbilityTriggerResolver" as AbilityTriggerResolver
+participant "com.cardchess.model.status.StatusEffectManager" as StatusEffectManager
+participant "com.cardchess.model.GameState" as GameState
 
 Player -> GameController : submitAction(player, action)
 
@@ -40,6 +40,14 @@ alt Action is invalid
 else Action is valid
 
     GameController -> GameController : executeAction(action)
+
+    opt Action is PlayCardAction
+        GameController -> GameEventDispatcher : publish(CardPlayedEvent)
+        note right
+            Queue this event before executing card effects.
+            It is processed only after the complete action.
+        end note
+    end
 
     alt Action requires effect execution
         GameController -> EffectExecutor : executeEffects(effects, context)
@@ -73,6 +81,18 @@ else Action is valid
 
     else Action does not require effect execution
         GameController -> GameState : update game state
+    end
+
+    opt Action plays a UnitCard
+        note over GameController, GameState
+            Deploy the unit at the selected legal position as part
+            of action resolution. Its order relative to other card
+            effects is not specified here.
+        end note
+    end
+
+    opt A card was successfully played
+        GameController -> GameState : move card from hand to discard pile
     end
 
     ' Process events after the complete action has executed.
@@ -117,7 +137,20 @@ else Action is valid
     end
 
     GameEventDispatcher --> GameController : queue empty
-    GameController --> Player : action complete
+    GameController -> GameController : updateGameResult()
+
+    alt Game is over
+        GameController --> Player : report winner or draw
+    else Current player was eliminated
+        GameController -> GameController : end turn after event processing
+        note right
+            Complete standard end-of-turn processing,
+            then advance to the next surviving player
+            clockwise by assigned board side.
+        end note
+    else Current player remains active
+        GameController --> Player : action complete
+    end
 
 end
 
@@ -133,13 +166,13 @@ title Turn Transition
 
 autonumber
 
-participant GameController
-participant GameState
-participant StatusEffectManager
-participant Player
-participant GameEventDispatcher
-participant AbilityTriggerResolver
-participant EffectExecutor
+participant "com.cardchess.controller.GameController" as GameController
+participant "com.cardchess.model.GameState" as GameState
+participant "com.cardchess.model.status.StatusEffectManager" as StatusEffectManager
+participant "com.cardchess.model.Player" as Player
+participant "com.cardchess.model.events.GameEventDispatcher" as GameEventDispatcher
+participant "com.cardchess.model.abilities.AbilityTriggerResolver" as AbilityTriggerResolver
+participant "com.cardchess.model.effects.EffectExecutor" as EffectExecutor
 
 ' ============================================================
 ' End Current Turn
@@ -194,11 +227,17 @@ end
 
 GameEventDispatcher --> GameController : queue empty
 
+' Determine whether the action or its event chain ended the game.
+GameController -> GameController : updateGameResult()
+
 ' ============================================================
 ' Begin Next Turn
 ' ============================================================
 
-GameController -> GameState : switch current player
+alt Game is over
+    GameController --> GameController : stop; retain winner or draw
+else Game continues
+GameController -> GameState : select next living player clockwise by board side
 GameController -> GameState : increment turn number
 
 GameController -> GameController : startTurn()
@@ -229,12 +268,18 @@ GameEventDispatcher --> GameController : queue empty
 ' Automatic Card Draw
 ' ------------------------------------------------------------
 
-GameController -> Player : drawCards(configuredDrawAmount)
+GameController -> Player : drawCards(1)
 Player --> GameController : drawnCards: List<CardInstance>
 
 loop For each successfully drawn card
     GameController -> GameEventDispatcher : publish(CardDrawnEvent)
 end
+
+note right of GameController
+    Stop at a hand size of 10 or an empty draw pile.
+    Do not reshuffle the discard pile. No event is
+    published for a card that was not drawn.
+end note
 
 ' ------------------------------------------------------------
 ' Card-Drawn Event Processing
@@ -258,5 +303,6 @@ end
 GameEventDispatcher --> GameController : queue empty
 
 GameController -> GameController : allow player to take actions
+end
 
 @enduml

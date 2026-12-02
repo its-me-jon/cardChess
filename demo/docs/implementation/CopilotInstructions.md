@@ -12,7 +12,9 @@ The project uses:
 - Excel workbooks for game definition data
 - JSON files for converted game data
 
-The UML diagrams in `docs/uml/` describe the intended architecture.
+The Maven project is rooted at `demo/`. Structural UML diagrams are in
+`demo/docs/diagram/`, gameplay flows are in `demo/docs/gameplay-flows/`, and
+implementation documentation is in `demo/docs/implementation/`.
 
 ## 2. Architecture Guidelines
 
@@ -25,23 +27,37 @@ The UML diagrams in `docs/uml/` describe the intended architecture.
 
 ## Project File and Package Organization
 
-Follow the canonical project file tree documented in the project instructions.
+Follow `demo/docs/implementation/ProjectFileTree.md`. Paths for Maven sources,
+resources, game data, and the POM are relative to the Maven root, `demo/`.
 
-### Root organization
+### Repository and Maven organization
 
-- `.github/` contains GitHub and Copilot configuration.
-- `docs/uml/` contains PlantUML architecture and sequence diagrams.
-- `src/main/java/` contains application source code.
-- `src/main/resources/` contains application resources.
-- `src/test/java/` contains automated tests.
-- `pom.xml` manages Maven configuration and dependencies.
+- `README.md` and `.vscode/` are at the repository root.
+- `demo/pom.xml` manages Maven configuration and dependencies.
+- `demo/game-data/` contains the six editable Excel workbooks.
+- `demo/docs/diagram/` contains the master and focused structural UML diagrams.
+- `demo/docs/gameplay-flows/` contains gameplay and status-effect flow diagrams.
+- `demo/docs/implementation/` contains implementation guidance and game rules.
+- `demo/src/main/java/` contains application source code.
+- `demo/src/main/resources/game-data/` contains generated JSON resources.
+- `demo/src/test/java/` contains automated tests.
 
 ### Java package responsibilities
 
 - `com.cardchess`: Application entry points.
 - `com.cardchess.controller`: Game coordination, startup, and controller logic.
 - `com.cardchess.view`: JavaFX views and UI components.
-- `com.cardchess.model`: Core gameplay model and game logic.
+- `com.cardchess.model`: Shared game state, board, player, and definition contracts.
+- `com.cardchess.model.actions`: Actions, action types, and action validation.
+- `com.cardchess.model.abilities`: Ability definitions, trigger conditions, and resolution.
+- `com.cardchess.model.agents`: Player decision-making agents.
+- `com.cardchess.model.cards`: Card definitions, instances, and deck lists.
+- `com.cardchess.model.effects`: Effect sources, definitions, behaviors, and execution.
+- `com.cardchess.model.events`: Game events, listeners, and FIFO dispatch.
+- `com.cardchess.model.movement`: Movement rules and movement calculations.
+- `com.cardchess.model.status`: Status effects, modifiers, and stat calculations.
+- `com.cardchess.model.targeting`: Targetable objects and target-selection rules.
+- `com.cardchess.model.units`: Unit definitions and runtime instances.
 - `com.cardchess.data`: Game definition data management, Excel processing, JSON loading, validation, and registries.
 
 ### Organization rules
@@ -51,15 +67,17 @@ Follow the canonical project file tree documented in the project instructions.
 - Keep UI-specific logic out of model classes.
 - Keep Excel and JSON processing out of gameplay model classes.
 - Organize tests to mirror the corresponding main-source packages.
-- Do not create additional packages or reorganize existing packages without a clear reason.
+- Use the model subpackages listed above. Do not add other packages or move class
+  responsibilities without approval.
 - Do not place multiple unrelated public classes in the same source file.
 - Keep filenames consistent with their public class names.
 - Update the project file tree and relevant UML diagrams when an agreed structural change is made.
 
 ## 3. UML and Documentation
 
-- Treat `CardChess.puml` as the master class diagram.
-- Use the focused UML diagrams for additional implementation details.
+- Treat `demo/docs/diagram/cardChess.puml` as the master class diagram.
+- Use the focused diagrams in `demo/docs/diagram/` and the flow diagrams in
+  `demo/docs/gameplay-flows/` for additional implementation details.
 - Keep implementation consistent with the diagrams.
 - If a required behavior is not sufficiently defined, identify the ambiguity instead of inventing a design.
 - If implementation requires an architectural change, explain the proposed change before applying it.
@@ -96,6 +114,8 @@ Do not move responsibilities between these classes without an agreed design chan
 - Do not recursively process newly generated events.
 - GameController determines when the event queue is processed.
 - Complete the current action or operation before processing its resulting events.
+- Implement the FIFO dispatcher before integrating status-effect expiration
+  event publication or triggered ability resolution.
 - Automatic card draws and effect-driven card draws must both publish one CardDrawnEvent per successfully drawn card.
 
 ## 7. Status Effects
@@ -108,13 +128,28 @@ Do not move responsibilities between these classes without an agreed design chan
 - Expired effects must be removed before their expiration events are processed.
 - Status-effect modifiers must stop contributing when their source effect is removed.
 - Follow the documented duration refresh rules.
+- Which card zones carry status effects and receive duration updates, including
+  hands and draw/discard piles, remains unresolved; do not assume behavior.
 - Do not introduce additional stacking policies, duration types, or duration fields without approval.
 
 ## 8. Data Management
 
-- Excel workbooks are the editable source of game definitions.
-- JSON files are generated from the workbook data.
-- Validate data before using it to construct game definitions.
+- The six Excel workbooks in `demo/game-data/` are one editable source dataset.
+- The `Units` worksheet in `Definitions.xlsx` is authoritative for unit-to-attack
+  and unit-to-skill relationships. Do not use `UnitAttacks` or `UnitSkills` in
+  `Relationships.xlsx` as alternative sources.
+- `GameDataManagementTool` validates, converts, and publishes the workbook set
+  during development. Validate cross-workbook references and generated JSON
+  before publication.
+- Publish generated JSON under `demo/src/main/resources/game-data/` only after
+  the complete dataset passes validation. A failed validation must not partially
+  replace the currently published dataset.
+- Normal gameplay loads generated JSON resources. It does not convert workbooks,
+  check workbook updates, or modify packaged resources at runtime.
+- Identify datasets using the approved manifest fields: `datasetId`,
+  `schemaVersion`, `converterVersion`, `workbooks` (filename and SHA-256 per
+  workbook), and `datasetHash`. Diagnostic timestamps must not affect
+  `datasetHash`.
 - Load dependencies in the correct order.
 - Do not silently substitute missing or invalid definitions with defaults.
 - Keep workbook schemas, converters, validators, loaders, and factories consistent.
@@ -130,20 +165,57 @@ Do not move responsibilities between these classes without an agreed design chan
 - Handle errors explicitly.
 - Do not add dependencies without explaining why they are needed.
 
-## 10. Testing
+## 10. Documentation and Testing Standards
 
-- Write unit tests for game rules and individual model components.
-- Test edge cases, invalid actions, and interactions between systems.
+### Javadoc
+
+- Write Javadoc for public classes, interfaces, enums, records, and methods.
+- Explain responsibilities, behavior, contracts, parameters, return values, and
+  exceptions where applicable.
+- Document non-obvious algorithms, constraints, and important implementation
+  decisions.
+- Avoid redundant comments that simply restate the code.
+- Keep documentation synchronized with implementation changes.
+
+### Unit Testing
+
+- Use JUnit 5.
+- Write unit tests alongside each implementation stage rather than postponing
+  testing until the end.
+- Follow the Arrange–Act–Assert pattern.
+- Use descriptive test method names.
+- Test normal behavior, boundary conditions, and invalid inputs.
+- Use parameterized tests when appropriate.
+- Keep tests independent and deterministic.
+- Avoid unnecessary mocking of simple model classes.
+- Organize tests under `src/test/java/` using the same package structure as
+  `src/main/java/`.
 - Test status-effect stacking, duration, expiration, and modifiers.
 - Test event queue ordering and triggered ability execution.
 - Test Excel validation, conversion, and JSON loading.
 - Avoid relying exclusively on manual GUI testing.
+
+### Implementation Requirements
+
+A feature is not considered complete merely because its code compiles.
+
+Before marking an implementation stage complete:
+
+1. Relevant tests must exist.
+2. Tests must pass.
+3. Public API documentation must be present.
+4. Known limitations and unimplemented behavior must be recorded.
+5. Implementation progress must be updated.
 
 ## 11. Implementation Process
 
 - Implement the project incrementally.
 - Work on one subsystem at a time.
 - Before implementing a subsystem, identify its dependencies.
+- Implement status-effect definitions, instances, stacking, modifiers, and
+  duration handling independently where possible. Integrate expiration-event
+  publication only after the FIFO dispatcher exists; triggered abilities must
+  use that dispatcher.
 - Do not generate placeholder implementations for unfinished dependencies without documenting them.
 - Run Maven tests after implementing each meaningful subsystem.
 - Resolve compilation errors and failing tests before proceeding.
