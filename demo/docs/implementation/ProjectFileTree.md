@@ -14,7 +14,9 @@ Implemented source files are under `src/main/java/com/cardchess/model/`:
   `GameResult`, `GameState`, `Player`, and `Position`.
 - `abilities/`: `AbilityDefinition`, `AbilityTriggerDefinition`,
   `ActivationType`, and `TriggerConditionDefinition`.
-- `actions/`: `ActionType` and `GameAction`.
+- `actions/`: `ActionValidationResult`, `ActionType`, `ActionValidator`,
+  `EndTurnAction`, and `GameAction`. Action validation currently covers
+  EndTurnAction eligibility only.
 - `agents/`: `PlayerAgent`.
 - `cards/`: `AttackCardDefinition`, `CardDefinition`, `CardInstance`,
   `DeckList`, `SkillCardDefinition`, and `UnitCardDefinition`.
@@ -30,9 +32,9 @@ Implemented source files are under `src/main/java/com/cardchess/model/`:
 - `units/`: `UnitDefinition` and `UnitInstance`.
 
 Automated tests are under `src/test/java/com/cardchess/model/`, with focused
-tests in the `cards/` and `units/` subpackages. `TestFixtures` supplies shared
-test data. The remainder of the tree is the approved future project layout,
-not a claim that those planned files are implemented.
+tests in the `actions/`, `cards/`, and `units/` subpackages. `TestFixtures`
+supplies shared test data. The remainder of the tree is the approved future
+project layout, not a claim that those planned files are implemented.
 
 cardChess/                                  # Git repository root
 ├── .gitignore

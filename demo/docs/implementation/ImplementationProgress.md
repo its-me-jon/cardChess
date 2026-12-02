@@ -14,9 +14,12 @@
 - [x] Stage 1 core game model and unit tests
 - [x] Stage 1 review corrections: Player Unit definition validation, deck
   composition validation, and Board-managed position synchronization
+- [x] Feature F01 action validation, limited to EndTurnAction eligibility;
+  test and implementation commits were merged to main in PR #3
+  (merge commit `649c843`)
 
 ## In Progress
-- No Stage 2 implementation is underway.
+- No feature implementation is currently in progress.
 
 ## Not Started
 - [ ] Remaining gameplay definitions and runtime behavior
@@ -27,7 +30,8 @@
 - [ ] Status effects
 - [ ] Triggered abilities
 - [ ] Movement and stat calculations
-- [ ] Action validation
+- [ ] Action validation for actions beyond EndTurnAction, delivered alongside
+  their corresponding movement, combat, skill, ability, and card-play features
 - [ ] Gameplay execution
 - [ ] Game data management
 - [ ] Game startup
@@ -58,6 +62,10 @@
   It runs on pushes and pull requests, uses Java 23, runs tests before Site,
   checks the report paths, warns when JaCoCo output is unavailable, and
   uploads the available reports.
+- After the EndTurnAction validation implementation, the focused
+  `ActionValidatorTest` passed 5/5 tests and `mvn test` passed all 46 tests.
+  `git diff --check` also passed. The test commit is `6b6d3aa`, the
+  implementation commit is `e96dc6a`, and PR #3 was merged at `649c843`.
 
 ### Outstanding
 
