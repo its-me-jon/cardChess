@@ -7,6 +7,7 @@ import com.cardchess.model.effects.AttackDefinition;
 import com.cardchess.model.effects.SkillDefinition;
 import com.cardchess.model.status.StatusEffectDefinition;
 import com.cardchess.model.units.UnitDefinition;
+import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
 
@@ -78,6 +79,24 @@ public final class GameData {
      */
     public <T extends GameDefinition> T getDefinitionByIdentifier(Class<T> type, String identifier) {
         return type.cast(registry(type).getByIdentifier(identifier));
+    }
+
+    /**
+     * Returns all registered card definitions.
+     *
+     * @return an unmodifiable collection of card definitions
+     */
+    public Collection<CardDefinition> getCardDefinitions() {
+        return cards.getAll();
+    }
+
+    /**
+     * Returns all registered unit definitions.
+     *
+     * @return an unmodifiable collection of unit definitions
+     */
+    public Collection<UnitDefinition> getUnitDefinitions() {
+        return units.getAll();
     }
 
     private GameDefinitionRegistry<? extends GameDefinition> registry(Class<?> type) {

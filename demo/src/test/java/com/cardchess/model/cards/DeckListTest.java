@@ -25,10 +25,12 @@ class DeckListTest {
     }
 
     @Test
-    void requiresAtLeastOneUnitCardDefinition() {
-        assertEquals(1, TestFixtures.deckList().getCards().stream()
+    void allowsDeckWithoutUnitCards() {
+        DeckList deckList = TestFixtures.deckListWithoutUnitCard();
+
+        assertEquals(30, deckList.getCards().size());
+        assertEquals(0, deckList.getCards().stream()
                 .filter(UnitCardDefinition.class::isInstance)
                 .count());
-        assertThrows(IllegalArgumentException.class, TestFixtures::deckListWithoutUnitCard);
     }
 }
