@@ -14,10 +14,10 @@ deferred as noted in `ImplementationProgress.md`.
 - Each player starts with one Player Unit in the middle square of the second
   rank inward from their assigned edge. These are the only units on the board
   at game start.
-- Each player's deck contains exactly 30 cards. Decks are generated
-  independently, with replacement. Each deck must contain at least one
-  UnitCard; the remaining cards are selected uniformly from the available card
-  definitions.
+- Each player's deck contains exactly 30 cards. Decks are generated 
+  independently, with replacement. Each card is selected independently and 
+  uniformly from all available card definitions. A deck may contain any 
+  number of UnitCards, including zero.
 - Each player is dealt an opening hand of five cards.
 - Turn order follows the assigned board edges clockwise, beginning with the
   randomly selected starting player.
