@@ -1,10 +1,38 @@
 
 # Project File Tree
 
-This is the approved target structure, not a claim that every listed
-implementation file already exists. The implementation has not started: the
-only Java source currently present is the legacy `Main.java`; generated JSON
-resources and automated tests are not present yet.
+The tree below describes the approved target structure. Stage 1 currently
+implements the core model and structural definition references listed in the
+current implementation section; gameplay execution, data loading, startup,
+and UI integrations remain planned. Tests mirror the implemented model packages.
+
+## Current Stage 1 implementation
+
+Implemented source files are under `src/main/java/com/cardchess/model/`:
+
+- Core model: `Board`, `BoardSide`, `GameDefinition`, `GameOutcome`,
+  `GameResult`, `GameState`, `Player`, and `Position`.
+- `abilities/`: `AbilityDefinition`, `AbilityTriggerDefinition`,
+  `ActivationType`, and `TriggerConditionDefinition`.
+- `actions/`: `ActionType` and `GameAction`.
+- `agents/`: `PlayerAgent`.
+- `cards/`: `AttackCardDefinition`, `CardDefinition`, `CardInstance`,
+  `DeckList`, `SkillCardDefinition`, and `UnitCardDefinition`.
+- `effects/`: `AttackDefinition`, `EffectDefinition`, `EffectSource`,
+  `EffectSourceDefinition`, `EffectType`, and `SkillDefinition`.
+- `events/`: `GameEventType`.
+- `movement/`: `MovementPattern` and `MovementRules`.
+- `status/`: structural status-effect and modifier definitions, instances,
+  interfaces, and enums. Holder/modifier implementations and runtime behavior
+  remain deferred.
+- `targeting/`: `Targetable`, `TargetSelectionMethod`,
+  `TargetSelectionPattern`, `TargetSelectionRule`, and `TargetSpecification`.
+- `units/`: `UnitDefinition` and `UnitInstance`.
+
+Automated tests are under `src/test/java/com/cardchess/model/`, with focused
+tests in the `cards/` and `units/` subpackages. `TestFixtures` supplies shared
+test data. The remainder of the tree is the approved future project layout,
+not a claim that those planned files are implemented.
 
 cardChess/                                  # Git repository root
 ├── .gitignore

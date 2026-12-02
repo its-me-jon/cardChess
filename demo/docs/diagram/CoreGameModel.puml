@@ -21,6 +21,12 @@ package "com.cardchess.model" {
       - currentPlayer: Player
       - turnNumber: int
       - result: GameResult
+      + GameState(board: Board, players: List<Player>, startingPlayer: Player)
+      + getBoard(): Board
+      + getPlayers(): List<Player>
+      + getCurrentPlayer(): Player
+      + getTurnNumber(): int
+      + getResult(): GameResult
     }
 
     class Player {
@@ -32,6 +38,18 @@ package "com.cardchess.model" {
       - discardPile: List<CardInstance>
       - units: List<UnitInstance>
       - agent: PlayerAgent
+      + Player(boardSide: BoardSide, deckList: DeckList, agent: PlayerAgent)
+      + getBoardSide(): BoardSide
+      + getPlayerUnit(): UnitInstance
+      + getDeckList(): DeckList
+      + getHand(): List<CardInstance>
+      + getDrawPile(): List<CardInstance>
+      + getDiscardPile(): List<CardInstance>
+      + getUnits(): List<UnitInstance>
+      + getAgent(): PlayerAgent
+      + setPlayerUnit(playerUnit: UnitInstance): void
+      + registerUnit(unit: UnitInstance): void
+      + loadDrawPile(cards: List<CardInstance>): void
       + drawCards(amount: int): List<CardInstance>
     }
 
@@ -51,6 +69,9 @@ package "com.cardchess.model" {
     class GameResult {
       - outcome: GameOutcome
       - winner: Player
+      + GameResult(outcome: GameOutcome, winner: Player)
+      + getOutcome(): GameOutcome
+      + getWinner(): Player
     }
   }
 
@@ -63,12 +84,15 @@ package "com.cardchess.model" {
       - rows: int
       - columns: int
       - units: UnitInstance[][]
+      + Board(rows: int, columns: int)
       + placeUnit(unit: UnitInstance, position: Position): void
-      + moveUnit(unit: UnitInstance, position: Position): void
+      + moveUnit(from: Position, to: Position): boolean
       + removeUnit(position: Position): UnitInstance
       + getUnitAt(position: Position): UnitInstance
       + containsUnit(unit: UnitInstance): boolean
       + isWithinBounds(position: Position): boolean
+      + getRows(): int
+      + getColumns(): int
     }
 
     class Position <<record>> {
@@ -84,7 +108,10 @@ package "com.cardchess.model.cards" {
 }
 
 package "com.cardchess.model.units" {
-  class UnitInstance
+  class UnitInstance {
+    - board: Board
+    + attachToBoard(board: Board, position: Position): void
+  }
 }
 
 package "com.cardchess.model.agents" {
@@ -121,6 +148,7 @@ Player "1" *-- "0..*" CardInstance : owns
 
 Board "1" -- "0..*" UnitInstance : contains
 UnitInstance --> Position : position
+UnitInstance --> Board : board-managed by
 
 note right of Player
   Card management:
@@ -128,29 +156,53 @@ note right of Player
   - drawCards(amount) moves cards from the
     draw pile into the hand.
   - Returns the cards successfully drawn.
+  - Index 0 is the top of the draw pile.
+  - loadDrawPile is for initial setup.
   - Hand size is capped at 10.
   - Drawing stops when the hand is full or the
     draw pile is empty; discard pile is not reshuffled.
+  - Negative draw amounts are rejected; zero draws no cards.
+  - Collection getters do not expose mutable internal collections.
   - Does not publish game events.
 
   Setup:
-  - Has one Player Unit, included in units.
+  - Starts without a Player Unit; setPlayerUnit assigns it once and registers it in units.
+  - registerUnit rejects null and duplicate units.
+  - Hand, draw pile, and discard pile start empty.
   - boardSide determines its edge-relative position.
   - Player Unit is the player's leader.
 end note
 
 note right of Board
   Board responsibilities:
-  - Game board is 9x9.
+  - Accepts any positive dimensions; GameState requires 9x9.
   - Maintains unit positions.
-  - Validates board boundaries.
+  - Invalid positions throw IllegalArgumentException.
   - Handles placement, movement, and removal.
+  - UnitInstance starts off-board with a null position.
+  - Placement, movement, and removal synchronize unit positions through
+    UnitInstance.attachToBoard(board, position), moveTo(position), and
+    removeFromBoard().
+  - Only Board operations establish, change, or clear a unit's position.
+  - UnitInstance.moveTo rejects detached units and cannot bypass Board occupancy.
+  - A unit already on the board cannot be placed elsewhere.
+  - moveUnit returns false for an empty source, occupied destination,
+    or identical source and destination; failures do not mutate the board.
   - Does not determine unit ownership.
 end note
 
 note bottom of GameState
   GameState represents the current state
   of a running game.
+
+  - Requires a 9x9 board and 2-4 distinct Player instances.
+  - Every Player must have an assigned Player Unit.
+  - The starting player must be in players.
+  - With two players, sides are opposite; with three, sides are distinct;
+    with four, all four sides are used.
+  - Initializes currentPlayer to startingPlayer, turnNumber to 1,
+    and result to IN_PROGRESS with no winner.
+  - Exposes read-only state; transitions are managed by GameController.
 
   GameController manages turn transitions
   and updates the current player clockwise

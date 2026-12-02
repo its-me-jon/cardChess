@@ -129,6 +129,12 @@ package "com.cardchess.model" {
       - currentPlayer: Player
       - turnNumber: int
       - result: GameResult
+      + GameState(board: Board, players: List<Player>, startingPlayer: Player)
+      + getBoard(): Board
+      + getPlayers(): List<Player>
+      + getCurrentPlayer(): Player
+      + getTurnNumber(): int
+      + getResult(): GameResult
     }
 
     class Player {
@@ -140,6 +146,18 @@ package "com.cardchess.model" {
       - discardPile: List<CardInstance>
       - units: List<UnitInstance>
       - agent: PlayerAgent
+      + Player(boardSide: BoardSide, deckList: DeckList, agent: PlayerAgent)
+      + getBoardSide(): BoardSide
+      + getPlayerUnit(): UnitInstance
+      + getDeckList(): DeckList
+      + getHand(): List<CardInstance>
+      + getDrawPile(): List<CardInstance>
+      + getDiscardPile(): List<CardInstance>
+      + getUnits(): List<UnitInstance>
+      + getAgent(): PlayerAgent
+      + setPlayerUnit(playerUnit: UnitInstance): void
+      + registerUnit(unit: UnitInstance): void
+      + loadDrawPile(cards: List<CardInstance>): void
       + drawCards(amount: int): List<CardInstance>
     }
 
@@ -159,18 +177,24 @@ package "com.cardchess.model" {
     class GameResult {
       - outcome: GameOutcome
       - winner: Player
+      + GameResult(outcome: GameOutcome, winner: Player)
+      + getOutcome(): GameOutcome
+      + getWinner(): Player
     }
 
     class Board {
       - rows: int
       - columns: int
       - units: UnitInstance[][]
+      + Board(rows: int, columns: int)
       + placeUnit(unit: UnitInstance, position: Position): void
-      + moveUnit(unit: UnitInstance, position: Position): void
+      + moveUnit(from: Position, to: Position): boolean
       + removeUnit(position: Position): UnitInstance
       + getUnitAt(position: Position): UnitInstance
       + containsUnit(unit: UnitInstance): boolean
       + isWithinBounds(position: Position): boolean
+      + getRows(): int
+      + getColumns(): int
     }
 
     class Position <<record>> {
@@ -252,20 +276,25 @@ package "com.cardchess.model.cards" {
   together {
     class DeckList {
       - cards: List<CardDefinition>
-      {static} - MAX_SIZE: int = 30
+      {static} - REQUIRED_SIZE: int = 30
+      + DeckList(cards: List<CardDefinition>)
+      + getCards(): List<CardDefinition>
     }
 
     abstract class CardDefinition {
       - id: String
       - identifier: String
       - displayName: String
-      + createInstance(id: int): CardInstance
+      + createInstance(id: int, owner: Player): CardInstance
     }
 
     class CardInstance {
       - id: int
       - definition: CardDefinition
       - owner: Player
+      + CardInstance(id: int, definition: CardDefinition, owner: Player)
+      + getDefinition(): CardDefinition
+      + getOwner(): Player
     }
 
     class UnitCardDefinition {
@@ -295,20 +324,27 @@ package "com.cardchess.model.units" {
       - skills: List<SkillDefinition>
       - ability: AbilityDefinition
       - movementRules: MovementRules
+      + getMaxHealth(): int
+      + isPlayerUnit(): boolean
     }
 
     class UnitInstance {
-      - id: int
+      - id: String
       - health: int
       - position: Position
+      - board: Board
       - owner: Player
       - definition: UnitDefinition
+      + UnitInstance(id: String, owner: Player, definition: UnitDefinition)
       + getPosition(): Position
       + getHealth(): int
       + getOwner(): Player
       + getDefinition(): UnitDefinition
-      + getId(): int
+      + getId(): String
       + isAlive(): boolean
+      + moveTo(position: Position): void
+      + removeFromBoard(): void
+      + attachToBoard(board: Board, position: Position): void
       + takeDamage(damage: int): void
       + heal(health: int): void
     }
@@ -327,15 +363,15 @@ package "com.cardchess.model.effects" {
       - identifier: String
       - displayName: String
       - effects: List<EffectDefinition>
-      + generateDescription(): String
+      + {abstract} generateDescription(): String
     }
 
-    class AttackDefinition {
+    abstract class AttackDefinition {
       - maxRange: int
       - requiresLineOfSight: boolean
     }
 
-    class SkillDefinition {
+    abstract class SkillDefinition {
       - maxRange: int
       - requiresLineOfSight: boolean
     }
@@ -421,7 +457,7 @@ package "com.cardchess.model.events" {
 
 package "com.cardchess.model.abilities" {
   together {
-    class AbilityDefinition {
+    abstract class AbilityDefinition {
       - activationType: ActivationType
       - triggers: List<AbilityTriggerDefinition>
     }
@@ -617,7 +653,7 @@ package "com.cardchess.model.actions" {
   enum ActionType {
     MOVE
     PLAY_CARD
-    USE_ATTACK
+    ATTACK
     USE_SKILL
     USE_ABILITY
   }
@@ -1047,10 +1083,6 @@ EffectDefinition --> "0..1" StatusEffectDefinition : status effect to apply
 
 ' Status effect ownership and runtime instances
 
-StatusEffectHolder <|.. CardInstance
-StatusEffectHolder <|.. UnitInstance
-StatusEffectHolder <|.. Player
-
 StatusEffectHolder "1" o-- "0..*" StatusEffectInstance : active effects
 StatusEffectInstance --> StatusEffectDefinition : definition
 StatusEffectDefinition --> StackingPolicy
@@ -1065,10 +1097,6 @@ StatusEffectBehaviorDefinition <|.. ActionRestrictionDefinition
 StatusEffectBehaviorDefinition <|.. MovementRuleModifierDefinition
 
 ' Runtime stat modifiers
-
-Modifiable <|.. CardInstance
-Modifiable <|.. UnitInstance
-Modifiable <|.. Player
 
 StatusEffectInstance "1" *-- "0..*" StatModifierInstance : active stat modifiers
 StatModifierInstance --> "1" StatModifierDefinition : uses
@@ -1095,6 +1123,13 @@ StatusEffectManager --> StatusEffectHolder : manages
 
 StatCalculator ..> Modifiable : reads modifiers
 StatCalculator ..> StatModifierInstance : calculates
+
+note bottom of StatusEffectHolder
+  The interface declarations are retained. Player, UnitInstance, and
+  CardInstance do not implement StatusEffectHolder or Modifiable until
+  status/modifier instance construction, storage, and access contracts
+  are designed.
+end note
 
 ' ============================================================
 ' Relationships: Ability Triggers
@@ -1237,16 +1272,56 @@ note right of GameStartupCoordinator
   Game setup:
   - Accept 2-4 PlayerAgents and loaded GameData.
   - Require exactly one UnitDefinition marked isPlayerUnit.
-  - Create a 9x9 board and one Player Unit per player.
+  - Create a 9x9 board.
   - Two players use opposite sides; three use three
     distinct sides; four use all four sides.
-  - Randomize side assignment and starting player.
-  - Deal five opening cards to each player.
-  - Generate each 30-card deck with replacement,
+  - Randomize side assignment and starting player independently.
+  - Generate each 30-definition DeckList with replacement,
     ensuring at least one UnitCard.
-  - Reserve three-rank bands at all four board edges.
-  - Player Unit position is the middle square of the
+  - Create each Player with its assigned side, DeckList,
+    and PlayerAgent.
+  - Create its Player Unit with that Player as owner, then
+    assign it using Player.setPlayerUnit().
+  - Create owned CardInstances from each DeckList and load
+    each draw pile before dealing five opening cards.
+  - Place each Player Unit in the middle square of its
     second rank inward from its assigned edge.
+  - Reserve three-rank bands at all four board edges.
+end note
+
+note right of GameState
+  - Requires a 9x9 board and 2-4 distinct Player instances.
+  - Rejects duplicate Player instances.
+  - Rejects Players without an assigned Player Unit.
+  - The starting player must be in players.
+  - With two players, sides are opposite; with three, sides are distinct;
+    with four, all four sides are used.
+  - Initializes currentPlayer to startingPlayer, turnNumber to 1,
+    and result to IN_PROGRESS with no winner.
+  - Exposes read-only state; transitions are managed by GameController.
+end note
+
+note right of Player
+  - Starts without a Player Unit; setPlayerUnit assigns it once and registers it in units.
+  - registerUnit rejects null and duplicate units.
+  - loadDrawPile is for initial setup; index 0 is the top.
+  - drawCards draws from index 0, stops at hand capacity or an empty pile,
+    and never reshuffles the discard pile.
+  - Negative draw amounts are rejected; zero draws no cards.
+  - Collection getters do not expose mutable internal collections.
+  - Does not publish game events.
+end note
+
+note right of Board
+  - Accepts any positive dimensions; GameState requires 9x9.
+  - Invalid positions throw IllegalArgumentException.
+  - Placement, movement, and removal synchronize UnitInstance positions.
+  - UnitInstance starts off-board with null position; moveTo requires a
+    non-null position and removeFromBoard clears it.
+  - A unit already on the board cannot be placed elsewhere; placement onto
+    an occupied position is rejected.
+  - moveUnit returns false for an empty source, occupied destination,
+    or identical source and destination; failures do not mutate the board.
 end note
 
 note right of ActionValidator
@@ -1271,10 +1346,25 @@ note right of UnitDefinition
 end note
 
 note right of DeckList
-  Each player receives exactly 30 card instances,
+  Each DeckList contains exactly 30 card definitions,
   sampled independently with replacement from available
-  definitions. At least one card must be a UnitCard;
-  select the remaining cards uniformly from definitions.
+  definitions. At least one definition must be a UnitCard;
+  select the remaining definitions uniformly.
+  getCards() does not expose the mutable internal collection.
+end note
+
+note right of UnitInstance
+  - Unit IDs are String values and owner is required at construction.
+  Starts off-board with position null.
+  moveTo requires a non-null Position and rejects detached units.
+  Only Board operations establish, change, or clear a unit's position.
+  attachToBoard is called by Board after placement.
+  removeFromBoard clears the position after Board removal.
+  Health initializes to definition.getMaxHealth().
+end note
+
+note right of EffectSourceDefinition
+  generateDescription() remains abstract until its behavior is designed.
 end note
 
 note right of TargetSelectionRule

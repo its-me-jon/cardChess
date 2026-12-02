@@ -20,20 +20,25 @@ package "com.cardchess.model.cards" {
   together {
     class DeckList {
       - cards: List<CardDefinition>
-      {static} - MAX_SIZE: int = 30
+      {static} - REQUIRED_SIZE: int = 30
+      + DeckList(cards: List<CardDefinition>)
+      + getCards(): List<CardDefinition>
     }
 
     abstract class CardDefinition {
       - id: String
       - identifier: String
       - displayName: String
-      + createInstance(id: int): CardInstance
+      + createInstance(id: int, owner: Player): CardInstance
     }
 
     class CardInstance {
       - id: int
       - definition: CardDefinition
       - owner: Player
+      + CardInstance(id: int, definition: CardDefinition, owner: Player)
+      + getDefinition(): CardDefinition
+      + getOwner(): Player
     }
 
     class UnitCardDefinition {
@@ -62,20 +67,27 @@ package "com.cardchess.model.units" {
       - skills: List<SkillDefinition>
       - ability: AbilityDefinition
       - movementRules: MovementRules
+      + getMaxHealth(): int
+      + isPlayerUnit(): boolean
     }
 
     class UnitInstance {
-      - id: int
+      - id: String
       - health: int
       - position: Position
+      - board: Board
       - owner: Player
       - definition: UnitDefinition
+      + UnitInstance(id: String, owner: Player, definition: UnitDefinition)
       + getPosition(): Position
       + getHealth(): int
       + getOwner(): Player
       + getDefinition(): UnitDefinition
-      + getId(): int
+      + getId(): String
       + isAlive(): boolean
+      + moveTo(position: Position): void
+      + removeFromBoard(): void
+      + attachToBoard(board: Board, position: Position): void
       + takeDamage(damage: int): void
       + heal(health: int): void
     }
@@ -93,15 +105,15 @@ package "com.cardchess.model.effects" {
       - identifier: String
       - displayName: String
       - effects: List<EffectDefinition>
-      + generateDescription(): String
+      + {abstract} generateDescription(): String
     }
 
-    class AttackDefinition {
+    abstract class AttackDefinition {
       - maxRange: int
       - requiresLineOfSight: boolean
     }
 
-    class SkillDefinition {
+    abstract class SkillDefinition {
       - maxRange: int
       - requiresLineOfSight: boolean
     }
@@ -198,7 +210,7 @@ package "com.cardchess.model.effects" {
 
 package "com.cardchess.model.abilities" {
   together {
-    class AbilityDefinition {
+    abstract class AbilityDefinition {
       - activationType: ActivationType
       - triggers: List<AbilityTriggerDefinition>
     }
@@ -318,7 +330,7 @@ package "com.cardchess.model.actions" {
   enum ActionType {
     MOVE
     PLAY_CARD
-    USE_ATTACK
+    ATTACK
     USE_SKILL
     USE_ABILITY
   }
@@ -352,6 +364,25 @@ package "com.cardchess.model.status" {
     + calculateEffectiveValue(baseValue: double, stat: StatType, target: Modifiable): double
   }
 }
+
+note right of DeckList
+  Contains exactly 30 card definitions.
+  getCards() does not expose the mutable internal collection.
+end note
+
+note right of UnitInstance
+  Unit IDs are String values and owner is required at construction.
+  Starts off-board with position null.
+  moveTo requires a non-null Position and rejects detached units.
+  Only Board operations establish, change, or clear a unit's position.
+  attachToBoard is called by Board after placement.
+  removeFromBoard clears the position after Board removal.
+  Health initializes to definition.getMaxHealth().
+end note
+
+note right of EffectSourceDefinition
+  generateDescription() remains abstract until its behavior is designed.
+end note
 
 ' ============================================================
 ' Definition Relationships
@@ -460,14 +491,6 @@ TriggerConditionDefinition <|.. DamageAmountCondition
 ' Status Effects
 ' ============================================================
 
-StatusEffectHolder <|.. CardInstance
-StatusEffectHolder <|.. UnitInstance
-StatusEffectHolder <|.. Player
-
-Modifiable <|.. CardInstance
-Modifiable <|.. UnitInstance
-Modifiable <|.. Player
-
 StatusEffectHolder "1" o-- "0..*" StatusEffectInstance : active effects
 StatusEffectInstance --> StatusEffectDefinition : definition
 
@@ -504,6 +527,13 @@ MovementCalculator ..> StatusEffectHolder : reads active effects
 
 StatCalculator ..> Modifiable : reads modifiers
 StatCalculator ..> StatModifierInstance : calculates
+
+note bottom of StatusEffectHolder
+  The interface declarations are retained. Player, UnitInstance, and
+  CardInstance do not implement StatusEffectHolder or Modifiable until
+  status/modifier instance construction, storage, and access contracts
+  are designed.
+end note
 
 note right of StatusEffectDefinition
   Duration configuration:
