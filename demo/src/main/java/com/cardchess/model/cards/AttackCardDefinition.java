@@ -24,4 +24,13 @@ public final class AttackCardDefinition extends CardDefinition {
         }
         this.attack = attack;
     }
+
+    /**
+     * Returns the referenced attack definition.
+     *
+     * @return the attack definition
+     */
+    public AttackDefinition getAttackDefinition() {
+        return attack;
+    }
 }

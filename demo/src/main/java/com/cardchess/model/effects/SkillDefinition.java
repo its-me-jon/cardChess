@@ -30,4 +30,22 @@ public abstract class SkillDefinition extends EffectSourceDefinition {
         this.maxRange = maxRange;
         this.requiresLineOfSight = requiresLineOfSight;
     }
+
+    /**
+     * Returns the maximum skill range.
+     *
+     * @return maximum range
+     */
+    public int getMaxRange() {
+        return maxRange;
+    }
+
+    /**
+     * Indicates whether a skill requires line of sight.
+     *
+     * @return {@code true} when line of sight is required
+     */
+    public boolean requiresLineOfSight() {
+        return requiresLineOfSight;
+    }
 }

@@ -109,4 +109,40 @@ public final class UnitDefinition implements GameDefinition {
     public boolean isPlayerUnit() {
         return isPlayerUnit;
     }
+
+    /**
+     * Returns the attacks associated with this unit.
+     *
+     * @return an immutable attack list in definition order
+     */
+    public List<AttackDefinition> getAttacks() {
+        return attacks;
+    }
+
+    /**
+     * Returns the skills associated with this unit.
+     *
+     * @return an immutable skill list in definition order
+     */
+    public List<SkillDefinition> getSkills() {
+        return skills;
+    }
+
+    /**
+     * Returns the optional ability associated with this unit.
+     *
+     * @return the ability definition, or {@code null} if none is configured
+     */
+    public AbilityDefinition getAbility() {
+        return ability;
+    }
+
+    /**
+     * Returns this unit's base movement rules.
+     *
+     * @return the movement rules
+     */
+    public MovementRules getMovementRules() {
+        return movementRules;
+    }
 }

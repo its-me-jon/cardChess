@@ -20,13 +20,15 @@
 - [x] Feature F16 Event Dispatching generic event, listener, and FIFO
   dispatcher core implemented and merged to main in PR #4
   (merge commit `60e7110`)
+- [x] M1.1-M1.4 workbook validation, semantic validation, JSON contract,
+  conversion, and failure-safe publication
+- [x] M1.5 runtime loading of the published JSON presentation dataset
 
 ## In Progress
-- M1.1 workbook structure validation is implemented and locally verified on
-  `feature/workbook-structure-validation`; semantic validation, conversion, and
-  loading remain deferred.
+- None
 
 ## Not Started
+- Match initialization and game startup integration
 - [ ] Remaining gameplay definitions and runtime behavior
 - [ ] Player and card gameplay transitions
 - [ ] Targeting
@@ -39,9 +41,6 @@
 - [ ] Action validation for actions beyond EndTurnAction, delivered alongside
   their corresponding movement, combat, skill, ability, and card-play features
 - [ ] Gameplay execution
-- [ ] Remaining game data management (semantic validation, conversion, and
-  loading)
-- [ ] Game startup
 - [ ] JavaFX UI
 
 ## Assignment Testing and Reporting Status
@@ -77,6 +76,10 @@
   merged to `main`. Focused tests passed 10/10 and the full `mvn test` suite
   passed 56/56; `git diff --check` passed. The test-only commit is `5403e8a`,
   the implementation commit is `6352c7c`, and the merge commit is `60e7110`.
+- M1.5 loads the active packaged JSON dataset, validates it before model
+  construction, resolves definition references in dependency order, and
+  returns an immutable `GameData` aggregate only after complete success.
+  Non-empty ability and status-effect registries remain out of scope.
 
 ### Outstanding
 
@@ -98,7 +101,6 @@
 - [ ] Define passive ability behavior beyond prohibiting manual activation.
 - [ ] Specify line-of-sight behavior at exact grid-corner crossings.
 - [ ] Specify UnitCard deployment timing relative to any other card effects.
-- [ ] Confirm how datasetId relates to the deterministic datasetHash.
 
 ## Implementation Notes
 - The Maven project root is `demo/`; retain that layout.

@@ -1,0 +1,1 @@
+[{"id":"S101","identifier":"PRES_INSIGHT","displayName":"Insight","maxRange":0,"requiresLineOfSight":false,"effects":[{"type":"DRAW_CARD","targetSelectionRule":{"targetSpecification":"SOURCE_PLAYER","selectionMethod":"AUTOMATIC","selectionPattern":"SINGLE_TARGET","unitTypeIdentifiers":[]},"amount":2,"statusEffectIdentifier":null}]}]

@@ -221,3 +221,53 @@ Before marking an implementation stage complete:
 - Resolve compilation errors and failing tests before proceeding.
 - Report any differences between the implementation and the UML.
 - Do not make unapproved architectural changes.
+
+## AI-Assisted Development Efficiency
+
+### Primary objective
+Conserve Copilot credits and context while delivering the Card Chess MVP. Prioritize implementation work that directly contributes to a playable, presentable application.
+
+### Division of responsibilities
+- Use Copilot for repository inspection, source-code changes, project-specific tests, builds, and Git operations.
+- Use existing project documentation and approved decisions rather than rediscovering established architecture.
+- Keep design, planning, implementation specifications, and architectural review focused and avoid unnecessary exploratory work.
+
+### Workflow
+- Prefer one focused implementation-and-test task over multiple proposal, API-contract, test-plan, and implementation stages.
+- Separate stages only when a genuine architectural decision or dependency requires approval.
+- Do not repeat completed investigations unless new evidence creates a specific uncertainty.
+- Reuse existing APIs and project conventions.
+- Avoid unnecessary abstractions, speculative generalization, and unrelated refactoring.
+- Batch closely related changes when doing so reduces repeated repository inspection.
+
+### Testing and verification
+- Run focused tests during implementation.
+- Run the full Maven suite at meaningful milestone boundaries.
+- Avoid redundant build and verification commands.
+- Add tests proportionate to the risk and scope of the change.
+
+### Reporting
+Keep completion reports concise. Include only:
+- Files changed.
+- Implementation completed.
+- Test/build results.
+- Failures, blockers, or deviations.
+- Git status.
+
+Do not repeat established architecture, provide lengthy implementation narratives, or propose unrelated improvements.
+
+### Scope and approval
+- Follow approved architecture, UML, project instructions, and documented decisions.
+- Do not silently change approved contracts or expand milestone scope.
+- Stop at requested approval checkpoints.
+- Never commit, push, create PRs, or merge unless explicitly authorized.
+- Prefer the smallest implementation that satisfies the current MVP requirements.
+
+### MVP priority
+Prioritize:
+1. Runtime data loading.
+2. Core gameplay.
+3. JavaFX graphics and interaction.
+4. Essential presentation polish.
+
+Defer functionality that is not necessary for the two-player, shared-computer MVP.

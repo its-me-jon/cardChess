@@ -24,4 +24,13 @@ public final class UnitCardDefinition extends CardDefinition {
         }
         this.unit = unit;
     }
+
+    /**
+     * Returns the referenced unit definition.
+     *
+     * @return the unit definition
+     */
+    public UnitDefinition getUnitDefinition() {
+        return unit;
+    }
 }
