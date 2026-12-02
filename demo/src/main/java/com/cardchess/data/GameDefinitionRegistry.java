@@ -1,6 +1,8 @@
 package com.cardchess.data;
 
 import com.cardchess.model.GameDefinition;
+
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,5 +71,14 @@ public final class GameDefinitionRegistry<T extends GameDefinition> {
             throw new IllegalArgumentException("No definition with identifier '" + identifier + "'.");
         }
         return definition;
+    }
+
+    /**
+     * Returns all registered definitions.
+     *
+     * @return an unmodifiable collection of definitions
+     */
+    public Collection<T> getAll() {
+        return definitionsById.values();
     }
 }
