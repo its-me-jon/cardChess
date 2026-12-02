@@ -1,7 +1,8 @@
 # Card Chess Game Rules
 
-This document records the gameplay rules agreed before implementation. The UML
-diagrams have been updated to reflect these rules; the Java source is unchanged.
+This document records the agreed gameplay rules. The Stage 1 core model and its
+unit tests implement the foundational rules; later gameplay systems remain
+deferred as noted in `ImplementationProgress.md`.
 
 ## Game setup
 
