@@ -15,6 +15,7 @@ import org.apache.poi.ooxml.POIXMLException;
 public final class GameDataValidator {
     private final ExcelWorkbookHeaderReader headerReader = new ExcelWorkbookHeaderReader();
     private final GameDataSemanticValidator semanticValidator = new GameDataSemanticValidator();
+    private final GameDataJsonValidator jsonValidator = new GameDataJsonValidator();
 
     public GameDataValidationResult validateWorkbooks(Path workbookDirectory) {
         Objects.requireNonNull(workbookDirectory, "workbookDirectory");
@@ -23,6 +24,17 @@ public final class GameDataValidator {
             return structureResult;
         }
         return semanticValidator.validate(workbookDirectory);
+    }
+
+    /**
+     * Validates generated JSON files and their manifest.
+     *
+     * @param jsonDirectory directory containing a converted dataset
+     * @return validation result
+     */
+    public GameDataValidationResult validateJson(Path jsonDirectory) {
+        Objects.requireNonNull(jsonDirectory, "jsonDirectory");
+        return jsonValidator.validate(jsonDirectory);
     }
 
     GameDataValidationResult validateStructure(Path workbookDirectory) {
