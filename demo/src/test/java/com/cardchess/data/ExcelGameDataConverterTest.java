@@ -43,14 +43,6 @@ class ExcelGameDataConverterTest {
         for (String fileName : GameDataTestFixtures.JSON_FILES) {
             assertTrue(Files.isRegularFile(output.resolve(fileName)), fileName);
         }
-        assertTrue(Files.isRegularFile(output.resolve("manifest.json")));
-
-        JsonNode manifest = OBJECT_MAPPER.readTree(output.resolve("manifest.json").toFile());
-        assertEquals(DATASET_ID, manifest.get("datasetId").asText());
-        assertEquals("1", manifest.get("schemaVersion").asText());
-        assertEquals("1.0.0", manifest.get("converterVersion").asText());
-        assertEquals(WORKBOOK_FILES.size(), manifest.get("workbooks").size());
-        assertTrue(manifest.get("datasetHash").asText().matches("[0-9a-f]{64}"));
 
         JsonNode cards = OBJECT_MAPPER.readTree(output.resolve("cards.json").toFile());
         assertEquals(7, cards.size());
@@ -80,6 +72,31 @@ class ExcelGameDataConverterTest {
         JsonNode skills = OBJECT_MAPPER.readTree(output.resolve("skills.json").toFile());
         assertEquals("PRES_INSIGHT", skills.get(0).get("identifier").asText());
         assertEquals(2, skills.get(0).get("effects").get(0).get("amount").asInt());
+    }
+
+    @Test
+    void orchestratesConversionAndPublishesManifestForPresentationDataset() throws IOException {
+        Path gameDataRoot = tempDir.resolve("resources").resolve("game-data");
+
+        GameDataConversionResult result = assertDoesNotThrow(
+                () -> new GameDataManagementTool().convertAndPublish(PROJECT_WORKBOOKS, gameDataRoot, DATASET_ID));
+
+        assertTrue(result.isSuccessful(), () -> String.join(System.lineSeparator(), result.getErrors()));
+        JsonNode pointer = OBJECT_MAPPER.readTree(gameDataRoot.resolve("active-dataset.json").toFile());
+        Path published = gameDataRoot.resolve("datasets")
+                .resolve(pointer.get("datasetId").asText())
+                .resolve(pointer.get("datasetHash").asText());
+        for (String fileName : GameDataTestFixtures.JSON_FILES) {
+            assertTrue(Files.isRegularFile(published.resolve(fileName)), fileName);
+        }
+        assertTrue(Files.isRegularFile(published.resolve("manifest.json")));
+
+        JsonNode manifest = OBJECT_MAPPER.readTree(published.resolve("manifest.json").toFile());
+        assertEquals(DATASET_ID, manifest.get("datasetId").asText());
+        assertEquals("1", manifest.get("schemaVersion").asText());
+        assertEquals("1.0.0", manifest.get("converterVersion").asText());
+        assertEquals(WORKBOOK_FILES.size(), manifest.get("workbooks").size());
+        assertTrue(manifest.get("datasetHash").asText().matches("[0-9a-f]{64}"));
     }
 
     @Test

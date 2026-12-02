@@ -35,7 +35,7 @@ class GameDataManagementToolTest {
         Path previous = seedActiveDataset(gameDataRoot, "previous", "1".repeat(64));
         Map<String, byte[]> previousBytes = snapshotDirectory(previous);
         byte[] pointerBefore = Files.readAllBytes(gameDataRoot.resolve("active-dataset.json"));
-        Path staging = tempDir.resolve("staging");
+        Path staging = gameDataRoot.resolve(".staging").resolve("invalid");
         writeRegistryFiles(staging, "{");
 
         try {
@@ -54,7 +54,7 @@ class GameDataManagementToolTest {
         Path destination = seedActiveDataset(gameDataRoot, "fixture-dataset", VALID_FIXTURE_HASH);
         Map<String, byte[]> previousBytes = snapshotDirectory(destination);
         byte[] pointerBefore = Files.readAllBytes(gameDataRoot.resolve("active-dataset.json"));
-        Path staging = completeStagingDataset("fixture-dataset", VALID_FIXTURE_HASH);
+        Path staging = completeStagingDataset(gameDataRoot, "fixture-dataset", VALID_FIXTURE_HASH);
 
         try {
             assertThrows(IOException.class, () -> new GameDataPublisher().publish(staging, gameDataRoot));
@@ -69,7 +69,7 @@ class GameDataManagementToolTest {
         Path gameDataRoot = tempDir.resolve("resources").resolve("game-data");
         Path previous = seedActiveDataset(gameDataRoot, "previous", "1".repeat(64));
         Map<String, byte[]> previousBytes = snapshotDirectory(previous);
-        Path staging = completeStagingDataset("fixture-dataset", VALID_FIXTURE_HASH);
+        Path staging = completeStagingDataset(gameDataRoot, "fixture-dataset", VALID_FIXTURE_HASH);
 
         assertDoesNotThrow(() -> new GameDataPublisher().publish(staging, gameDataRoot));
 
@@ -87,8 +87,8 @@ class GameDataManagementToolTest {
         assertDirectoryEquals(previousBytes, previous);
     }
 
-    private Path completeStagingDataset(String datasetId, String datasetHash) throws IOException {
-        Path staging = tempDir.resolve("staging");
+    private Path completeStagingDataset(Path gameDataRoot, String datasetId, String datasetHash) throws IOException {
+        Path staging = gameDataRoot.resolve(".staging").resolve("candidate");
         writeRegistryFiles(staging, "[]");
         writeManifest(staging, datasetId, datasetHash);
         return staging;

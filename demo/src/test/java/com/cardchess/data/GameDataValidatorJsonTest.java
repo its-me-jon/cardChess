@@ -42,6 +42,40 @@ class GameDataValidatorJsonTest {
     }
 
     @Test
+    void rejectsEmptyRegistryJson() throws IOException {
+        Path jsonDirectory = validFixture("[]");
+        Files.writeString(jsonDirectory.resolve("cards.json"), "");
+
+        GameDataValidationResult result = assertDoesNotThrow(
+                () -> new GameDataValidator().validateJson(jsonDirectory));
+
+        assertFalse(result.isValid());
+        assertContains(result.getErrors(), "JSON document is empty");
+    }
+
+    @Test
+    void rejectsAbilityDefinitionsWithoutAnEffectsArray() throws IOException {
+        Path jsonDirectory = validFixture("[]");
+        Files.writeString(
+                jsonDirectory.resolve("abilities.json"),
+                """
+                [{
+                  "id": "A1",
+                  "identifier": "ABILITY",
+                  "displayName": "Ability",
+                  "activationType": "PASSIVE",
+                  "triggers": []
+                }]
+                """);
+
+        GameDataValidationResult result = assertDoesNotThrow(
+                () -> new GameDataValidator().validateJson(jsonDirectory));
+
+        assertFalse(result.isValid());
+        assertContains(result.getErrors(), "abilities.json / row 1 / effects");
+    }
+
+    @Test
     void rejectsManifestWithMissingRequiredFields() throws IOException {
         Path jsonDirectory = validFixture("[]");
         Files.writeString(jsonDirectory.resolve("manifest.json"), "{}");
