@@ -3,12 +3,13 @@
 
 The tree below describes the approved target structure. Stage 1 currently
 implements the core model and structural definition references listed in the
-current implementation section; gameplay execution, data loading, startup,
-and UI integrations remain planned. Tests mirror the implemented model packages.
+current implementation section. M1.1 adds workbook structure validation;
+semantic data validation, conversion, runtime loading, gameplay execution,
+startup, and UI integrations remain planned.
 
-## Current Stage 1 implementation
+## Current implementation
 
-Implemented source files are under `src/main/java/com/cardchess/model/`:
+Implemented model source files are under `src/main/java/com/cardchess/model/`:
 
 - Core model: `Board`, `BoardSide`, `GameDefinition`, `GameOutcome`,
   `GameResult`, `GameState`, `Player`, and `Position`.
@@ -33,10 +34,17 @@ Implemented source files are under `src/main/java/com/cardchess/model/`:
   `TargetSelectionPattern`, `TargetSelectionRule`, and `TargetSpecification`.
 - `units/`: `UnitDefinition` and `UnitInstance`.
 
-Automated tests are under `src/test/java/com/cardchess/model/`, with focused
-tests in the `actions/`, `cards/`, and `units/` subpackages. `TestFixtures`
-supplies shared test data. The remainder of the tree is the approved future
-project layout, not a claim that those planned files are implemented.
+The `com.cardchess.data/` package currently contains:
+
+- `ExcelWorkbookHeaderReader`, `GameDataSchema`, `GameDataValidationResult`,
+  and `GameDataValidator` for read-only workbook structure validation.
+- Semantic validation, conversion, JSON loading, manifests, and registries
+  remain planned.
+
+Automated tests mirror implemented packages under `src/test/java/com/cardchess/`.
+`TestFixtures` supplies shared model test data. The remainder of the tree is
+the approved future project layout, not a claim that those planned files are
+implemented.
 
 cardChess/                                  # Git repository root
 ├── .gitignore

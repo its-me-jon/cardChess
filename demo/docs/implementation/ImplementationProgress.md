@@ -22,7 +22,9 @@
   (merge commit `60e7110`)
 
 ## In Progress
-- No feature implementation is currently in progress.
+- M1.1 workbook structure validation is implemented and locally verified on
+  `feature/workbook-structure-validation`; semantic validation, conversion, and
+  loading remain deferred.
 
 ## Not Started
 - [ ] Remaining gameplay definitions and runtime behavior
@@ -37,7 +39,8 @@
 - [ ] Action validation for actions beyond EndTurnAction, delivered alongside
   their corresponding movement, combat, skill, ability, and card-play features
 - [ ] Gameplay execution
-- [ ] Game data management
+- [ ] Remaining game data management (semantic validation, conversion, and
+  loading)
 - [ ] Game startup
 - [ ] JavaFX UI
 
