@@ -67,6 +67,15 @@ public abstract class EffectSourceDefinition implements GameDefinition {
     }
 
     /**
+     * Returns the effects configured for this source.
+     *
+     * @return an immutable effect list in definition order
+     */
+    public List<EffectDefinition> getEffects() {
+        return effects;
+    }
+
+    /**
      * Generates a display description for this source definition.
      *
      * @return the generated description

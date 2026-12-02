@@ -25,4 +25,31 @@ public final class MovementRules {
         this.maxDistance = maxDistance;
         this.canJumpOverOccupiedSpaces = canJumpOverOccupiedSpaces;
     }
+
+    /**
+     * Returns the configured movement pattern.
+     *
+     * @return the movement pattern
+     */
+    public MovementPattern getMovementPattern() {
+        return movementPattern;
+    }
+
+    /**
+     * Returns the configured maximum movement distance.
+     *
+     * @return maximum distance
+     */
+    public int getMaxDistance() {
+        return maxDistance;
+    }
+
+    /**
+     * Indicates whether movement may cross occupied intermediate spaces.
+     *
+     * @return {@code true} when occupied spaces may be crossed
+     */
+    public boolean canJumpOverOccupiedSpaces() {
+        return canJumpOverOccupiedSpaces;
+    }
 }

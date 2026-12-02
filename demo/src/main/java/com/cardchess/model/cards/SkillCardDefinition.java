@@ -24,4 +24,13 @@ public final class SkillCardDefinition extends CardDefinition {
         }
         this.skill = skill;
     }
+
+    /**
+     * Returns the referenced skill definition.
+     *
+     * @return the skill definition
+     */
+    public SkillDefinition getSkillDefinition() {
+        return skill;
+    }
 }

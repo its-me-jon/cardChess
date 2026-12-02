@@ -36,4 +36,40 @@ public final class EffectDefinition {
         this.targetSelectionRule = targetSelectionRule;
         this.amount = amount;
     }
+
+    /**
+     * Returns the effect category.
+     *
+     * @return effect type
+     */
+    public EffectType getType() {
+        return type;
+    }
+
+    /**
+     * Returns the optional status-effect definition.
+     *
+     * @return status effect, or {@code null} if none is configured
+     */
+    public StatusEffectDefinition getStatusEffect() {
+        return statusEffect;
+    }
+
+    /**
+     * Returns the configured target-selection rule.
+     *
+     * @return target-selection rule
+     */
+    public TargetSelectionRule getTargetSelectionRule() {
+        return targetSelectionRule;
+    }
+
+    /**
+     * Returns the configured effect amount.
+     *
+     * @return effect amount
+     */
+    public int getAmount() {
+        return amount;
+    }
 }

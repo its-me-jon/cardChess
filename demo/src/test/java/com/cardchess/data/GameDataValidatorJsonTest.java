@@ -76,6 +76,39 @@ class GameDataValidatorJsonTest {
     }
 
     @Test
+    void rejectsNullEffectAmount() throws IOException {
+        Path jsonDirectory = validFixture("[]");
+        Files.writeString(
+                jsonDirectory.resolve("attacks.json"),
+                """
+                [{
+                  "id": "A1",
+                  "identifier": "ATTACK",
+                  "displayName": "Attack",
+                  "maxRange": 1,
+                  "requiresLineOfSight": false,
+                  "effects": [{
+                    "type": "DAMAGE",
+                    "targetSelectionRule": {
+                      "targetSpecification": "ENEMY_UNIT",
+                      "selectionMethod": "AUTOMATIC",
+                      "selectionPattern": "SINGLE_TARGET",
+                      "unitTypeIdentifiers": []
+                    },
+                    "amount": null,
+                    "statusEffectIdentifier": null
+                  }]
+                }]
+                """);
+
+        GameDataValidationResult result = assertDoesNotThrow(
+                () -> new GameDataValidator().validateJson(jsonDirectory));
+
+        assertFalse(result.isValid());
+        assertContains(result.getErrors(), "attacks.json / row 1 / effects / 0 / amount");
+    }
+
+    @Test
     void rejectsManifestWithMissingRequiredFields() throws IOException {
         Path jsonDirectory = validFixture("[]");
         Files.writeString(jsonDirectory.resolve("manifest.json"), "{}");
@@ -119,6 +152,84 @@ class GameDataValidatorJsonTest {
 
         assertFalse(result.isValid());
         assertContains(result.getErrors(), "MISSING_UNIT");
+    }
+
+    @Test
+    void rejectsMissingUnitAbilityIdentifier() throws IOException {
+        Path jsonDirectory = validFixture("[]");
+        Files.writeString(
+                jsonDirectory.resolve("units.json"),
+                """
+                [{
+                  "id": "U1",
+                  "identifier": "UNIT",
+                  "displayName": "Unit",
+                  "maxHealth": 10,
+                  "isPlayerUnit": true,
+                  "attacks": [],
+                  "skills": [],
+                  "movementRules": {
+                    "movementPattern": "BASIC",
+                    "maxDistance": 1,
+                    "canJumpOverOccupiedSpaces": false
+                  }
+                }]
+                """);
+
+        GameDataValidationResult result = new GameDataValidator().validateJson(jsonDirectory);
+
+        assertFalse(result.isValid());
+        assertContains(result.getErrors(), "units.json / row 1 / abilityIdentifier");
+    }
+
+    @Test
+    void rejectsMissingEffectStatusEffectIdentifier() throws IOException {
+        Path jsonDirectory = validFixture("[]");
+        Files.writeString(
+                jsonDirectory.resolve("units.json"),
+                """
+                [{
+                "id": "U1",
+                "identifier": "PLAYER",
+                "displayName": "Player",
+                "maxHealth": 10,
+                "isPlayerUnit": true,
+                "attacks": [],
+                "skills": [],
+                "abilityIdentifier": null,
+                "movementRules": {
+                "movementPattern": "BASIC",
+                "maxDistance": 1,
+                "canJumpOverOccupiedSpaces": false
+                }
+                }]
+                """);
+        Files.writeString(
+                jsonDirectory.resolve("attacks.json"),
+                """
+                [{
+                  "id": "A1",
+                  "identifier": "ATTACK",
+                  "displayName": "Attack",
+                  "maxRange": 1,
+                  "requiresLineOfSight": false,
+                  "effects": [{
+                    "type": "DAMAGE",
+                    "amount": 1,
+                    "targetSelectionRule": {
+                      "targetSpecification": "ENEMY_UNIT",
+                      "selectionMethod": "AUTOMATIC",
+                      "selectionPattern": "SINGLE_TARGET",
+                      "unitTypeIdentifiers": []
+                    }
+                  }]
+                }]
+                """);
+
+        GameDataValidationResult result = new GameDataValidator().validateJson(jsonDirectory);
+
+        assertFalse(result.isValid());
+        assertContains(result.getErrors(), "attacks.json / row 1 / effects / 0 / statusEffectIdentifier");
     }
 
     private Path validFixture(String cardsJson) throws IOException {

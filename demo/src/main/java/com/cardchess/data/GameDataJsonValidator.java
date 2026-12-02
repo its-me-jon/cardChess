@@ -238,7 +238,8 @@ final class GameDataJsonValidator {
             }
             validateReferenceArray(unit, "attacks", "attacks.json", identifiers, path, errors);
             validateReferenceArray(unit, "skills", "skills.json", identifiers, path, errors);
-            String abilityIdentifier = nullableText(unit, "abilityIdentifier", path, errors);
+            String abilityIdentifier =
+        requiredNullableText(unit, "abilityIdentifier", path, errors);
             if (abilityIdentifier != null
                     && !identifiers.getOrDefault("abilities.json", Set.of()).contains(abilityIdentifier)) {
                 errors.add(path + " / abilityIdentifier: '" + abilityIdentifier
@@ -289,8 +290,9 @@ final class GameDataJsonValidator {
                 validateReferenceArray(
                         selection, "unitTypeIdentifiers", "units.json", identifiers, path, errors);
             }
-            optionalInteger(effect, "amount", path, errors);
-            String statusEffectIdentifier = nullableText(effect, "statusEffectIdentifier", path, errors);
+            requiredInteger(effect, "amount", path, errors);
+            String statusEffectIdentifier =
+        requiredNullableText(effect, "statusEffectIdentifier", path, errors);
             if (statusEffectIdentifier != null
                     && !identifiers.getOrDefault("status-effects.json", Set.of()).contains(statusEffectIdentifier)) {
                 errors.add(path + " / statusEffectIdentifier: '" + statusEffectIdentifier
@@ -369,9 +371,14 @@ final class GameDataJsonValidator {
         return value.textValue();
     }
 
-    private static String nullableText(JsonNode object, String field, String path, List<String> errors) {
+    private static String requiredNullableText(
+            JsonNode object, String field, String path, List<String> errors) {
         JsonNode value = object.get(field);
-        if (value == null || value.isNull()) {
+        if (value == null) {
+            errors.add(path + " / " + field + ": required field must be a string or null.");
+            return null;
+        }
+        if (value.isNull()) {
             return null;
         }
         if (!value.isTextual()) {

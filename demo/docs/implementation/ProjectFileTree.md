@@ -1,11 +1,10 @@
 
 # Project File Tree
 
-The tree below describes the approved target structure. Stage 1 currently
-implements the core model and structural definition references listed in the
-current implementation section. M1.1 adds workbook structure validation;
-semantic data validation, conversion, runtime loading, gameplay execution,
-startup, and UI integrations remain planned.
+The tree below describes the current implementation and approved target
+structure. M1.1 through M1.5 cover workbook validation, conversion/publication,
+and runtime JSON loading. Gameplay execution, match initialization, and UI
+integration remain planned.
 
 ## Current implementation
 
@@ -21,7 +20,8 @@ Implemented model source files are under `src/main/java/com/cardchess/model/`:
 - `agents/`: `PlayerAgent`.
 - `cards/`: `AttackCardDefinition`, `CardDefinition`, `CardInstance`,
   `DeckList`, `SkillCardDefinition`, and `UnitCardDefinition`.
-- `effects/`: `AttackDefinition`, `EffectDefinition`, `EffectSource`,
+- `effects/`: `AttackDefinition`, `DataBackedAttackDefinition`,
+  `DataBackedSkillDefinition`, `EffectDefinition`, `EffectSource`,
   `EffectSourceDefinition`, `EffectType`, and `SkillDefinition`.
 - `events/`: `GameEvent`, `GameEventDispatcher`, `GameEventListener`, and
   `GameEventType`. Concrete event payloads and producer integration remain
@@ -34,12 +34,11 @@ Implemented model source files are under `src/main/java/com/cardchess/model/`:
   `TargetSelectionPattern`, `TargetSelectionRule`, and `TargetSpecification`.
 - `units/`: `UnitDefinition` and `UnitInstance`.
 
-The `com.cardchess.data/` package currently contains:
-
-- `ExcelWorkbookHeaderReader`, `GameDataSchema`, `GameDataValidationResult`,
-  and `GameDataValidator` for read-only workbook structure validation.
-- Semantic validation, conversion, JSON loading, manifests, and registries
-  remain planned.
+The `com.cardchess.data/` package contains workbook validation and conversion,
+JSON/manifest validation and publication, and runtime loading through
+`GameDataLoader`, `GameDataFactory`, `GameData`, and `GameDefinitionRegistry`.
+M1.5 loads the packaged presentation dataset; non-empty ability and
+status-effect registries remain unsupported.
 
 Automated tests mirror implemented packages under `src/test/java/com/cardchess/`.
 `TestFixtures` supplies shared model test data. The remainder of the tree is
@@ -138,6 +137,8 @@ cardChess/                                  # Git repository root
         │   │   │   ├── effects/
         │   │   │   │   ├── ApplyStatusEffectBehavior.java
         │   │   │   │   ├── AttackDefinition.java
+        │   │   │   │   ├── DataBackedAttackDefinition.java
+        │   │   │   │   ├── DataBackedSkillDefinition.java
         │   │   │   │   ├── DamageEffectBehavior.java
         │   │   │   │   ├── DiscardCardEffectBehavior.java
         │   │   │   │   ├── DrawCardEffectBehavior.java
@@ -196,12 +197,18 @@ cardChess/                                  # Git repository root
         │   │       ├── ColumnSchema.java
         │   │       ├── ColumnType.java
         │   │       ├── ExcelGameDataConverter.java
+        │   │       ├── ExcelWorkbookDataReader.java
+        │   │       ├── ExcelWorkbookHeaderReader.java
         │   │       ├── ExcelWorkbookSetup.java
         │   │       ├── GameData.java
         │   │       ├── GameDataConversionResult.java
         │   │       ├── GameDataFactory.java
         │   │       ├── GameDataLoader.java
+        │   │       ├── GameDataManagementTool.java
+        │   │       ├── GameDataJsonValidator.java
+        │   │       ├── GameDataPublisher.java
         │   │       ├── GameDataSchema.java
+        │   │       ├── GameDataSemanticValidator.java
         │   │       ├── GameDataUpdateChecker.java  # Development-time tool use only
         │   │       ├── GameDataValidationResult.java
         │   │       ├── GameDataValidator.java
@@ -211,7 +218,9 @@ cardChess/                                  # Git repository root
         │   │       └── WorkbookSetupResult.java
         │   └── resources/
         │       ├── game-data/
-        │       │   ├── manifest.json
-        │       │   └── generated JSON files
+        │       │   ├── active-dataset.json
+        │       │   └── datasets/{datasetId}/{datasetHash}/
+        │       │       ├── manifest.json
+        │       │       └── six generated JSON registry files
         │       └── images/
         └── test/java/com/cardchess/    # Mirrors main-source packages

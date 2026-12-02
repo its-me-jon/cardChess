@@ -30,4 +30,22 @@ public abstract class AttackDefinition extends EffectSourceDefinition {
         this.maxRange = maxRange;
         this.requiresLineOfSight = requiresLineOfSight;
     }
+
+    /**
+     * Returns the maximum attack range.
+     *
+     * @return maximum range
+     */
+    public int getMaxRange() {
+        return maxRange;
+    }
+
+    /**
+     * Indicates whether an attack requires line of sight.
+     *
+     * @return {@code true} when line of sight is required
+     */
+    public boolean requiresLineOfSight() {
+        return requiresLineOfSight;
+    }
 }

@@ -299,14 +299,17 @@ package "com.cardchess.model.cards" {
 
     class UnitCardDefinition {
       - unit: UnitDefinition
+      + getUnitDefinition(): UnitDefinition
     }
 
     class AttackCardDefinition {
       - attack: AttackDefinition
+      + getAttackDefinition(): AttackDefinition
     }
 
     class SkillCardDefinition {
       - skill: SkillDefinition
+      + getSkillDefinition(): SkillDefinition
     }
   }
 }
@@ -326,6 +329,10 @@ package "com.cardchess.model.units" {
       - movementRules: MovementRules
       + getMaxHealth(): int
       + isPlayerUnit(): boolean
+      + getAttacks(): List<AttackDefinition>
+      + getSkills(): List<SkillDefinition>
+      + getAbility(): AbilityDefinition
+      + getMovementRules(): MovementRules
     }
 
     class UnitInstance {
@@ -363,17 +370,32 @@ package "com.cardchess.model.effects" {
       - identifier: String
       - displayName: String
       - effects: List<EffectDefinition>
+      + getEffects(): List<EffectDefinition>
       + {abstract} generateDescription(): String
     }
 
     abstract class AttackDefinition {
       - maxRange: int
       - requiresLineOfSight: boolean
+      + getMaxRange(): int
+      + requiresLineOfSight(): boolean
     }
 
     abstract class SkillDefinition {
       - maxRange: int
       - requiresLineOfSight: boolean
+      + getMaxRange(): int
+      + requiresLineOfSight(): boolean
+    }
+
+    class DataBackedAttackDefinition {
+      + DataBackedAttackDefinition(id: String, identifier: String, displayName: String, effects: List<EffectDefinition>, maxRange: int, requiresLineOfSight: boolean)
+      + generateDescription(): String
+    }
+
+    class DataBackedSkillDefinition {
+      + DataBackedSkillDefinition(id: String, identifier: String, displayName: String, effects: List<EffectDefinition>, maxRange: int, requiresLineOfSight: boolean)
+      + generateDescription(): String
     }
 
     class EffectDefinition {
@@ -381,6 +403,10 @@ package "com.cardchess.model.effects" {
       - statusEffect: StatusEffectDefinition
       - targetSelectionRule: TargetSelectionRule
       - amount: int
+      + getType(): EffectType
+      + getStatusEffect(): StatusEffectDefinition
+      + getTargetSelectionRule(): TargetSelectionRule
+      + getAmount(): int
     }
 
     class EffectContext {
@@ -503,6 +529,12 @@ package "com.cardchess.model.targeting" {
       - selectionMethod: TargetSelectionMethod
       - selectionPattern: TargetSelectionPattern
       - unitTypeIdentifiers: List<String>
+      + TargetSelectionRule()
+      + TargetSelectionRule(targetSpecification: TargetSpecification, selectionMethod: TargetSelectionMethod, selectionPattern: TargetSelectionPattern, unitTypeIdentifiers: List<String>)
+      + getTargetSpecification(): TargetSpecification
+      + getSelectionMethod(): TargetSelectionMethod
+      + getSelectionPattern(): TargetSelectionPattern
+      + getUnitTypeIdentifiers(): List<String>
     }
 
     enum TargetSpecification {
@@ -673,6 +705,9 @@ package "com.cardchess.model.movement" {
       - movementPattern: MovementPattern
       - maxDistance: int
       - canJumpOverOccupiedSpaces: boolean
+      + getMovementPattern(): MovementPattern
+      + getMaxDistance(): int
+      + canJumpOverOccupiedSpaces(): boolean
     }
 
     class MovementCalculator {
@@ -759,13 +794,14 @@ package "com.cardchess.data" {
   }
 
   class GameDataLoader {
+    + GameDataLoader()
     + load(): GameData
-    - loadStatusEffects(): List<StatusEffectDefinition>
-    - loadAttacks(statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): List<AttackDefinition>
-    - loadSkills(statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): List<SkillDefinition>
-    - loadAbilities(statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): List<AbilityDefinition>
-    - loadUnits(attacks: GameDefinitionRegistry<AttackDefinition>, skills: GameDefinitionRegistry<SkillDefinition>, abilities: GameDefinitionRegistry<AbilityDefinition>): List<UnitDefinition>
-    - loadCards(units: GameDefinitionRegistry<UnitDefinition>, attacks: GameDefinitionRegistry<AttackDefinition>, skills: GameDefinitionRegistry<SkillDefinition>): List<CardDefinition>
+    - loadStatusEffects(data: JsonNode): List<StatusEffectDefinition>
+    - loadAttacks(data: JsonNode, statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): List<AttackDefinition>
+    - loadSkills(data: JsonNode, statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): List<SkillDefinition>
+    - loadAbilities(data: JsonNode): List<AbilityDefinition>
+    - loadUnits(data: JsonNode, attacks: GameDefinitionRegistry<AttackDefinition>, skills: GameDefinitionRegistry<SkillDefinition>, abilities: GameDefinitionRegistry<AbilityDefinition>): List<UnitDefinition>
+    - loadCards(data: JsonNode, units: GameDefinitionRegistry<UnitDefinition>, attacks: GameDefinitionRegistry<AttackDefinition>, skills: GameDefinitionRegistry<SkillDefinition>): List<CardDefinition>
     - createDefinitionRegistry<T extends GameDefinition>(definitions: List<T>): GameDefinitionRegistry<T>
   }
 
@@ -773,6 +809,9 @@ package "com.cardchess.data" {
     Normal gameplay loads the already-generated
     JSON resources. It does not read workbooks,
     convert data, or modify resources.
+    It follows active-dataset.json and validates the
+    selected manifest and registry files before construction.
+    Non-empty ability and status-effect registries are deferred.
   end note
 
   class GameDataVersionInfo {
@@ -815,11 +854,14 @@ package "com.cardchess.data" {
     - createEffect(data: JsonNode, statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): EffectDefinition
     + createAttack(data: JsonNode, statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): AttackDefinition
     + createSkill(data: JsonNode, statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): SkillDefinition
-    + createAbility(data: JsonNode, statusEffects: GameDefinitionRegistry<StatusEffectDefinition>): AbilityDefinition
     + createUnit(data: JsonNode, attacks: GameDefinitionRegistry<AttackDefinition>, skills: GameDefinitionRegistry<SkillDefinition>, abilities: GameDefinitionRegistry<AbilityDefinition>): UnitDefinition
     + createCard(data: JsonNode, units: GameDefinitionRegistry<UnitDefinition>, attacks: GameDefinitionRegistry<AttackDefinition>, skills: GameDefinitionRegistry<SkillDefinition>): CardDefinition
-    + createStatusEffect(data: JsonNode): StatusEffectDefinition
   }
+
+  note right of GameDataFactory
+    M1.5 supports empty ability and status-effect registries only.
+    Non-empty ability and status-effect definition construction is deferred.
+  end note
 
   class ExcelWorkbookSetup {
     + ensureWorkbookStructure(): WorkbookSetupResult
@@ -929,6 +971,8 @@ GameDefinition <|.. EffectSourceDefinition
 GameDefinition <|.. UnitDefinition
 GameDefinition <|.. CardDefinition
 GameDefinition <|.. StatusEffectDefinition
+AttackDefinition <|-- DataBackedAttackDefinition
+SkillDefinition <|-- DataBackedSkillDefinition
 
 ' Registries and aggregate game data
 
